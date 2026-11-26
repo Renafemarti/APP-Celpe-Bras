@@ -1,0 +1,365 @@
+package br.com.celpebras.app.session;
+
+import android.content.Context;
+import android.os.SystemClock;
+import br.com.celpebras.app.R;
+import br.com.celpebras.app.audio.AudioRouter;
+import br.com.celpebras.app.audio.MicCapture;
+import br.com.celpebras.app.audio.SpeakerPlayer;
+import br.com.celpebras.app.audio.WavFile;
+import br.com.celpebras.app.config.AppConfig;
+import br.com.celpebras.app.data.BackendClient;
+import br.com.celpebras.app.data.model.EvaluationReport;
+import br.com.celpebras.app.data.model.SessionConfig;
+import br.com.celpebras.app.live.LiveEvent;
+import br.com.celpebras.app.live.LiveSocket;
+import java.io.File;
+import java.io.IOException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+public final class ConversationSession {
+
+    public enum Phase {
+        IDLE, PREPARING, CONNECTING, LIVE, RECONNECTING, FINISHING, EVALUATING, EVAL_FAILED, ERROR
+    }
+
+    public interface Callback {
+        void onPhase(Phase phase, String message);
+
+        void onTranscript(String agentText, String userText);
+
+        void onReport(String reportJson);
+    }
+
+    private static final long LAST_TRANSCRIPT_WAIT_MS = 1200;
+
+    private final Context context;
+    private final Callback callback;
+    private final BackendClient backend = new BackendClient();
+    private final ExecutorService control = Executors.newSingleThreadExecutor(named("celpe-control"));
+    private final ExecutorService evaluator = Executors.newSingleThreadExecutor(named("celpe-eval"));
+
+    private volatile Phase phase = Phase.IDLE;
+    private volatile int sessionId;
+    private volatile long liveStartedAt;
+    private volatile long frozenSeconds;
+
+    private TranscriptBuffer transcript = new TranscriptBuffer();
+    private SessionConfig config;
+    private AudioRouter router;
+    private SpeakerPlayer player;
+    private MicCapture mic;
+    private LiveSocket socket;
+    private File pcmFile;
+    private File wavFile;
+    private int recordedSeconds;
+    private String pendingNotice;
+
+    public ConversationSession(Context context, Callback callback) {
+        this.context = context.getApplicationContext();
+        this.callback = callback;
+    }
+
+    public Phase getPhase() {
+        return phase;
+    }
+
+    public void start() {
+        control.execute(this::doStart);
+    }
+
+    public void finish() {
+        control.execute(() -> doFinish(null));
+    }
+
+    public void finishWithoutEvaluation() {
+        control.execute(() -> {
+            if (phase != Phase.LIVE && phase != Phase.RECONNECTING) return;
+            sessionId++;
+            teardownLive();
+            deleteFiles();
+            frozenSeconds = 0;
+            setPhase(Phase.IDLE, context.getString(R.string.status_ended_without_eval));
+        });
+    }
+
+    public void abort() {
+        sessionId++;
+        control.execute(() -> {
+            teardownLive();
+            deleteFiles();
+            setPhase(Phase.IDLE, null);
+        });
+    }
+
+    public void retryEvaluation() {
+        control.execute(() -> {
+            if (phase == Phase.EVAL_FAILED && wavFile != null && wavFile.exists()) startEvaluation(sessionId);
+        });
+    }
+
+    public void release() {
+        abort();
+        control.shutdown();
+        evaluator.shutdown();
+    }
+
+    public long getElapsedSeconds() {
+        if (phase == Phase.LIVE || phase == Phase.RECONNECTING) {
+            return (SystemClock.elapsedRealtime() - liveStartedAt) / 1000;
+        }
+        return frozenSeconds;
+    }
+
+    public float getInputLevel() {
+        MicCapture m = mic;
+        return m != null ? m.getLevel() : 0f;
+    }
+
+    public float getOutputLevel() {
+        SpeakerPlayer p = player;
+        return p != null ? p.getLevel() : 0f;
+    }
+
+    public int getGoalMinutes() {
+        return config != null ? config.goalMinutes : 20;
+    }
+
+    private void doStart() {
+        if (phase != Phase.IDLE && phase != Phase.ERROR) return;
+        final int sid = ++sessionId;
+        deleteFiles();
+        transcript = new TranscriptBuffer();
+        frozenSeconds = 0;
+        callback.onTranscript("", "");
+        setPhase(Phase.PREPARING, null);
+
+        try {
+            config = backend.fetchSession();
+        } catch (IOException e) {
+            fail(sid, e.getMessage());
+            return;
+        }
+        if (sid != sessionId) return;
+
+        try {
+            router = new AudioRouter(context);
+            router.start();
+            player = new SpeakerPlayer();
+            player.start();
+        } catch (RuntimeException e) {
+            teardownLive();
+            fail(sid, "Não foi possível preparar o áudio do aparelho: " + e.getMessage());
+            return;
+        }
+
+        setPhase(Phase.CONNECTING, null);
+        socket = new LiveSocket(config.wsUrl, config.setup, config.isProxy() ? AppConfig.appKey() : null,
+                new LiveSocket.Listener() {
+                    @Override
+                    public void onSetupComplete(boolean resumed) {
+                        control.execute(() -> handleSetupComplete(sid, resumed));
+                    }
+
+                    @Override
+                    public void onEvent(LiveEvent event) {
+                        if (sid == sessionId) handleEvent(event);
+                    }
+
+                    @Override
+                    public void onReconnecting() {
+                        control.execute(() -> {
+                            if (sid == sessionId && phase == Phase.LIVE) setPhase(Phase.RECONNECTING, null);
+                        });
+                    }
+
+                    @Override
+                    public void onFailed(String message) {
+                        control.execute(() -> handleLiveFailure(sid, message));
+                    }
+                });
+        socket.connect();
+    }
+
+    private void handleSetupComplete(int sid, boolean resumed) {
+        if (sid != sessionId) return;
+        if (resumed) {
+            setPhase(Phase.LIVE, null);
+            return;
+        }
+        try {
+            pcmFile = File.createTempFile("celpe_", ".pcm", context.getCacheDir());
+            mic = new MicCapture(new MicCapture.Listener() {
+                @Override
+                public void onChunk(byte[] pcm, int length) {
+                    LiveSocket s = socket;
+                    if (s != null) s.sendAudio(pcm, length);
+                }
+
+                @Override
+                public void onError(String message) {
+                    control.execute(() -> handleLiveFailure(sid, message));
+                }
+            });
+            mic.start(pcmFile);
+        } catch (SecurityException e) {
+            teardownLive();
+            fail(sid, "Sem permissão para usar o microfone.");
+            return;
+        } catch (IOException e) {
+            teardownLive();
+            fail(sid, e.getMessage());
+            return;
+        }
+        liveStartedAt = SystemClock.elapsedRealtime();
+        setPhase(Phase.LIVE, null);
+        socket.sendText(config.kickoffText);
+    }
+
+    private void handleEvent(LiveEvent event) {
+        switch (event.type) {
+            case AUDIO:
+                SpeakerPlayer p = player;
+                if (p != null) p.play(event.audio);
+                break;
+            case INTERRUPTED:
+                SpeakerPlayer pl = player;
+                if (pl != null) pl.flush();
+                break;
+            case INPUT_TEXT:
+                transcript.addUserFragment(event.text);
+                publishTranscript();
+                break;
+            case OUTPUT_TEXT:
+                transcript.addAgentFragment(event.text);
+                publishTranscript();
+                break;
+            case TURN_COMPLETE:
+                transcript.turnComplete();
+                break;
+            default:
+                break;
+        }
+    }
+
+    private void publishTranscript() {
+        callback.onTranscript(transcript.lastAgentText(), transcript.lastUserText());
+    }
+
+    private void handleLiveFailure(int sid, String message) {
+        if (sid != sessionId) return;
+        Phase current = phase;
+        // a conexão caiu, mas já há conversa suficiente: avalia em vez de descartar
+        if ((current == Phase.LIVE || current == Phase.RECONNECTING) && recordedSecondsNow() >= AppConfig.MIN_EVALUATION_SECONDS) {
+            doFinish(message + " Vamos avaliar o que foi gravado.");
+        } else if (current != Phase.IDLE && current != Phase.ERROR) {
+            teardownLive();
+            fail(sid, message);
+        }
+    }
+
+    private int recordedSecondsNow() {
+        return pcmFile == null ? 0 : (int) WavFile.seconds(pcmFile.length(), AppConfig.INPUT_SAMPLE_RATE);
+    }
+
+    private void doFinish(String notice) {
+        if (phase != Phase.LIVE && phase != Phase.RECONNECTING) return;
+        final int sid = sessionId;
+        pendingNotice = notice;
+        setPhase(Phase.FINISHING, null);
+
+        if (mic != null) mic.stop();
+        recordedSeconds = recordedSecondsNow();
+        frozenSeconds = recordedSeconds;
+        LiveSocket s = socket;
+        if (s != null && s.isReady()) {
+            s.endAudioStream();
+            sleep(LAST_TRANSCRIPT_WAIT_MS);
+        }
+        teardownLive();
+
+        if (recordedSeconds < AppConfig.MIN_EVALUATION_SECONDS) {
+            deleteFiles();
+            setPhase(Phase.IDLE, context.getString(R.string.status_too_short, AppConfig.MIN_EVALUATION_SECONDS));
+            return;
+        }
+        try {
+            wavFile = File.createTempFile("celpe_", ".wav", context.getCacheDir());
+            WavFile.fromPcm(pcmFile, wavFile, AppConfig.INPUT_SAMPLE_RATE);
+            pcmFile.delete();
+        } catch (IOException e) {
+            fail(sid, "Não foi possível salvar a gravação: " + e.getMessage());
+            return;
+        }
+        startEvaluation(sid);
+    }
+
+    private void startEvaluation(int sid) {
+        setPhase(Phase.EVALUATING, pendingNotice);
+        pendingNotice = null;
+        final File wav = wavFile;
+        final String text = transcript.fullText();
+        final int seconds = recordedSeconds;
+        evaluator.execute(() -> {
+            try {
+                String json = backend.evaluate(wav, text, seconds);
+                EvaluationReport.fromJson(json);
+                if (sid != sessionId) return;
+                deleteFiles();
+                setPhase(Phase.IDLE, null);
+                callback.onReport(json);
+            } catch (IOException | RuntimeException e) {
+                if (sid != sessionId) return;
+                String reason = e instanceof BackendClient.BackendException || e.getMessage() != null
+                        ? e.getMessage() : "Resposta inválida do servidor.";
+                setPhase(Phase.EVAL_FAILED, reason);
+            }
+        });
+    }
+
+    private void teardownLive() {
+        if (socket != null) socket.close();
+        if (mic != null) mic.stop();
+        if (player != null) player.stop();
+        if (router != null) router.stop();
+        socket = null;
+        mic = null;
+        player = null;
+        router = null;
+    }
+
+    private void deleteFiles() {
+        if (pcmFile != null) pcmFile.delete();
+        if (wavFile != null) wavFile.delete();
+        pcmFile = null;
+        wavFile = null;
+    }
+
+    private void fail(int sid, String message) {
+        if (sid != sessionId) return;
+        deleteFiles();
+        setPhase(Phase.ERROR, message);
+    }
+
+    private void setPhase(Phase newPhase, String message) {
+        phase = newPhase;
+        callback.onPhase(newPhase, message);
+    }
+
+    private static void sleep(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private static java.util.concurrent.ThreadFactory named(String name) {
+        return r -> {
+            Thread t = new Thread(r, name);
+            t.setDaemon(true);
+            return t;
+        };
+    }
+}

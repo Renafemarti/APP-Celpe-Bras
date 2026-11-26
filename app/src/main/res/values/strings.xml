@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CELPE-Bras Oral</string>
+
+    <string name="conversation_title">Conversa com IA</string>
+    <string name="conversation_subtitle">Prática oral</string>
+    <string name="agent_name">Agente de IA</string>
+    <string name="agent_tagline">Seu parceiro nessa prova</string>
+    <string name="timer_format">%1$s · meta: %2$d min de conversa</string>
+    <string name="timer_goal_reached">%1$s · meta de %2$d min atingida</string>
+    <string name="label_agent">AGENTE DE IA</string>
+    <string name="label_user">SUA RESPOSTA</string>
+    <string name="agent_placeholder">Olá! Sobre o que vamos conversar hoje?</string>
+    <string name="user_placeholder">Sua resposta aparecerá aqui enquanto você fala…</string>
+    <string name="back">Voltar</string>
+
+    <string name="btn_start">Começar a falar</string>
+    <string name="btn_cancel">Cancelar</string>
+    <string name="btn_finish">Encerrar conversa</string>
+    <string name="btn_evaluating">Avaliando…</string>
+    <string name="btn_retry_eval">Tentar avaliação novamente</string>
+    <string name="btn_discard">Descartar gravação</string>
+
+    <string name="status_idle">Dica: use fones de ouvido para evitar eco.</string>
+    <string name="status_preparing">Preparando a conexão…</string>
+    <string name="status_connecting">Conectando ao interlocutor…</string>
+    <string name="status_live">Conversa em andamento. Fale naturalmente.</string>
+    <string name="status_finishing">Finalizando a gravação…</string>
+    <string name="status_evaluating">Avaliando sua conversa. Isso pode levar alguns minutos…</string>
+    <string name="status_reconnecting">Reconectando sem perder a conversa…</string>
+    <string name="status_session_renewing">O serviço está renovando a conexão…</string>
+    <string name="status_too_short">Conversa curta demais para avaliar. Tente falar por pelo menos %1$d segundos.</string>
+    <string name="status_ended_without_eval">Conversa encerrada sem avaliação. A gravação foi descartada.</string>
+    <string name="status_left_app">A conversa foi encerrada porque o app saiu da tela.</string>
+
+    <string name="mic_permission_needed">O app precisa do microfone para a prática oral. Permita o acesso para continuar.</string>
+    <string name="dialog_finish_title">Encerrar a conversa?</string>
+    <string name="dialog_finish_message">Escolha se quer gerar a avaliação com o que você falou até agora ou encerrar sem avaliar (a gravação será descartada).</string>
+    <string name="dialog_finish_yes">Encerrar e avaliar</string>
+    <string name="dialog_finish_no_eval">Encerrar sem avaliar</string>
+    <string name="dialog_keep">Continuar conversando</string>
+    <string name="dialog_exit_title">Sair da conversa?</string>
+    <string name="dialog_exit_message">A prática será descartada e não será avaliada.</string>
+    <string name="dialog_exit_yes">Sair</string>
+
+    <string name="result_title">Resultado da prática</string>
+    <string name="result_done">Prática concluída!</string>
+    <string name="result_score_suffix">/5</string>
+    <string name="result_performance">Seu desempenho</string>
+    <string name="result_holistic">Avaliação global</string>
+    <string name="result_feedback_title">Feedback da IA</string>
+    <string name="result_strengths">Pontos fortes</string>
+    <string name="result_improve">O que melhorar</string>
+    <string name="result_study">Sugestões de estudo</string>
+    <string name="result_limits">Limitações desta simulação</string>
+    <string name="result_confidence">Confiança da avaliação</string>
+    <string name="result_evidence">Trechos da sua fala</string>
+    <string name="result_not_rated">sem nota</string>
+    <string name="result_tap_details">Toque em um critério para ver a justificativa.</string>
+    <string name="result_practice_again">Praticar novamente</string>
+    <string name="result_load_error">Não foi possível abrir o relatório.</string>
+</resources>

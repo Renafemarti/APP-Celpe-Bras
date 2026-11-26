@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="navy">#0F145A</color>
+    <color name="primary">#02228B</color>
+    <color name="text_secondary">#566086</color>
+    <color name="surface_blue">#D3E5F7</color>
+    <color name="surface_soft">#F3F7FD</color>
+    <color name="stroke_blue">#B6C7E9</color>
+    <color name="orb">#A2CBEB</color>
+    <color name="progress_fill">#0081EE</color>
+    <color name="progress_track">#E2E8F4</color>
+    <color name="amber">#FF9E00</color>
+    <color name="green">#00AC8E</color>
+    <color name="error">#B3261E</color>
+    <color name="white">#FFFFFF</color>
+    <color name="disabled_bg">#BFC3E0</color>
+    <color name="disabled_text">#566086</color>
+</resources>

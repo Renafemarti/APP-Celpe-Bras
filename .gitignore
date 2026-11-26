@@ -1,0 +1,15 @@
+.gradle/
+.idea/
+local.properties
+**/build/
+*.iml
+backend/.venv/
+backend/.env
+__pycache__/
+*.pyc
+.pytest_cache/
+backend/debug_audio/
+.env.*
+!.env.example
+*.jks
+*.keystore
