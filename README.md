@@ -31,7 +31,6 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000
 **exato** do Google em cada etapa. Se o token efêmero falhar mas o teste "proxy" passar, ponha
 `LIVE_TRANSPORT=proxy` no `.env` e reinicie: o app passa a conversar através do backend, sem token.
 
-> A chave `GEMINI_API_KEY` já circulou em arquivos anteriores. **Revogue-a** no Google AI Studio e crie outra.
 
 ## 2. Rodar o app
 
