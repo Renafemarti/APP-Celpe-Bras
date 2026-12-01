@@ -17,13 +17,28 @@ import java.io.File;
 import java.io.IOException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 
 public final class ConversationSession {
+
+
 
     public enum Phase {
         IDLE, PREPARING, CONNECTING, LIVE, RECONNECTING, FINISHING, EVALUATING, EVAL_FAILED, ERROR
     }
 
+    // Etapas da conversa oral:
+    // 1. Apresentação pessoal (aproximadamente 5 minutos).
+    // 2. Conversa sobre os elementos provocadores.
+public enum ConversationStage{
+        INTRODUCTION,
+        PROVOCATIVE_ELEMENTS
+    }
+
+    private volatile ConversationStage conversationStage =  //Etapa atual da conversa, iniciada pela apresentação pessoal.
+            ConversationStage.INTRODUCTION;
     public interface Callback {
         void onPhase(Phase phase, String message);
 
@@ -33,6 +48,7 @@ public final class ConversationSession {
     }
 
     private static final long LAST_TRANSCRIPT_WAIT_MS = 1200;
+    private static final long INTRODUCTION_DURATION_MS = 5 * 60 * 1000;
 
     private final Context context;
     private final Callback callback;
@@ -55,6 +71,51 @@ public final class ConversationSession {
     private File wavFile;
     private int recordedSeconds;
     private String pendingNotice;
+    //executor responsável por verificar o tempo da etapa atual
+
+    //Verificar se o tempo destinado à apresentação pessoal terminou.
+    private boolean introductionTimeFinished(){
+        return conversationStage == ConversationStage.INTRODUCTION
+                && getElapsedSeconds() >= INTRODUCTION_DURATION_MS / 1000;
+
+
+
+       /* void handleEvent(LiveEvent event){
+            // verificar se chegou o momento de iniciar a proxima etapa00
+            if (introductionTimeFinished()) {
+                startProvocativeElements();
+            }
+        }*/
+    }
+
+    private void startProvocativeElements() {
+        // evitar executar a transição mais de uma vez.
+
+        if(conversationStage != ConversationStage.INTRODUCTION){
+            return;
+        }
+        conversationStage = ConversationStage.PROVOCATIVE_ELEMENTS;
+
+        //solicita ao examinador que encerre a apresentação e inicie
+        //a conversa sobre os elementos provocadores.
+
+        // Envia a instrução somente se a conexão estiver ativa.
+        if (socket != null && socket.isReady()) {
+            socket.sendText(
+                    "A apresentação pessoal terminou. Avise o candidato "
+                            + "que esta etapa foi concluída e inicie a conversa "
+                            + "sobre os elementos provocadores."
+            );
+        }
+    }
+
+    //verificar se a apresentação pessoal aacbou
+    private void checkConversationStage(){
+        if(phase == Phase.LIVE && introductionTimeFinished()){
+            startProvocativeElements();
+        }
+    }
+
 
     public ConversationSession(Context context, Callback callback) {
         this.context = context.getApplicationContext();
@@ -131,6 +192,8 @@ public final class ConversationSession {
         final int sid = ++sessionId;
         deleteFiles();
         transcript = new TranscriptBuffer();
+        // Toda nova sessão começa pela etapa de apresentação pessoal.
+        conversationStage = conversationStage.INTRODUCTION;
         frozenSeconds = 0;
         callback.onTranscript("", "");
         setPhase(Phase.PREPARING, null);
