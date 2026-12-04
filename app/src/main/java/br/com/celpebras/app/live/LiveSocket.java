@@ -1,6 +1,7 @@
 package br.com.celpebras.app.live;
 
 import com.google.gson.JsonObject;
+import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.Executors;
@@ -91,7 +92,7 @@ public final class LiveSocket {
         if (appKey != null && !appKey.isEmpty()) request.header("X-App-Key", appKey);
         socket = HTTP.newWebSocket(request.build(), new WebSocketListener() {
             @Override
-            public void onOpen(WebSocket ws, Response response) {
+            public void onOpen(@NotNull WebSocket ws, @NotNull Response response) {
                 String handle = resumeHandle;
                 synchronized (lock) {
                     resuming = everReady && handle != null;
@@ -100,29 +101,29 @@ public final class LiveSocket {
             }
 
             @Override
-            public void onMessage(WebSocket ws, String text) {
+            public void onMessage(@NotNull WebSocket ws, @NotNull String text) {
                 handleMessage(gen, text);
             }
 
             @Override
-            public void onMessage(WebSocket ws, ByteString bytes) {
+            public void onMessage(@NotNull WebSocket ws, @NotNull ByteString bytes) {
                 // o Gemini entrega JSON também em frames binários
                 handleMessage(gen, bytes.utf8());
             }
 
             @Override
-            public void onClosing(WebSocket ws, int code, String reason) {
+            public void onClosing(@NotNull WebSocket ws, int code, @NotNull String reason) {
                 ws.close(1000, null);
                 drop(gen, code, reason, false);
             }
 
             @Override
-            public void onClosed(WebSocket ws, int code, String reason) {
+            public void onClosed(@NotNull WebSocket ws, int code, @NotNull String reason) {
                 drop(gen, code, reason, false);
             }
 
             @Override
-            public void onFailure(WebSocket ws, Throwable t, Response response) {
+            public void onFailure(@NotNull WebSocket ws, @NotNull Throwable t, Response response) {
                 drop(gen, -1, describeFailure(t, response), true);
             }
         });
@@ -188,6 +189,7 @@ public final class LiveSocket {
         try {
             timer.schedule(this::open, delay, TimeUnit.MILLISECONDS);
         } catch (RuntimeException rejected) {
+            android.util.Log.w("LiveSocket", "Falha ao agendar reconexão.", rejected);
         }
     }
 

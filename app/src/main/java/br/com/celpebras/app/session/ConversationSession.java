@@ -2,6 +2,8 @@ package br.com.celpebras.app.session;
 
 import android.content.Context;
 import android.os.SystemClock;
+import android.util.Log;
+
 import br.com.celpebras.app.R;
 import br.com.celpebras.app.audio.AudioRouter;
 import br.com.celpebras.app.audio.MicCapture;
@@ -32,7 +34,7 @@ public final class ConversationSession {
     // Etapas da conversa oral:
     // 1. Apresentação pessoal (aproximadamente 5 minutos).
     // 2. Conversa sobre os elementos provocadores.
-public enum ConversationStage{
+    public enum ConversationStage{
         INTRODUCTION,
         PROVOCATIVE_ELEMENTS
     }
@@ -48,7 +50,9 @@ public enum ConversationStage{
     }
 
     private static final long LAST_TRANSCRIPT_WAIT_MS = 1200;
-    private static final long INTRODUCTION_DURATION_MS = 5 * 60 * 1000;
+    private static final long INTRODUCTION_DURATION_MS = 5 * 60 * 1000; // apresentação pessoal
+    private static final long PROVOCATIVE_DURATION_MS = 15 * 60 * 1000; // avaliação
+    // tempo elementos provocadores
 
     private final Context context;
     private final Callback callback;
@@ -59,6 +63,7 @@ public enum ConversationStage{
     private volatile Phase phase = Phase.IDLE;
     private volatile int sessionId;
     private volatile long liveStartedAt;
+    private volatile long stageStartedAt; //guarda o horário que etapa atual começou
     private volatile long frozenSeconds;
 
     private TranscriptBuffer transcript = new TranscriptBuffer();
@@ -72,20 +77,30 @@ public enum ConversationStage{
     private int recordedSeconds;
     private String pendingNotice;
     //executor responsável por verificar o tempo da etapa atual
+    private final ScheduledExecutorService stageScheduler =
+            Executors.newSingleThreadScheduledExecutor(named("celpe-stage"));
+    private ScheduledFuture<?>stageCheckTask;
 
     //Verificar se o tempo destinado à apresentação pessoal terminou.
     private boolean introductionTimeFinished(){
         return conversationStage == ConversationStage.INTRODUCTION
-                && getElapsedSeconds() >= INTRODUCTION_DURATION_MS / 1000;
+                && (SystemClock.elapsedRealtime() - stageStartedAt)//CALCULA QUANTO TEMPO PASSOU DESDE O INÍCIO DA ETAPA ATUAL
+                >= INTRODUCTION_DURATION_MS;
 
 
 
        /* void handleEvent(LiveEvent event){
-            // verificar se chegou o momento de iniciar a proxima etapa00
+            // verificar se chegou o momento de iniciar a próxima etapa00
             if (introductionTimeFinished()) {
                 startProvocativeElements();
             }
         }*/
+    }
+    //verificação da segunda etapa
+    private boolean provocativeTimeFinished(){
+        return conversationStage == ConversationStage.PROVOCATIVE_ELEMENTS
+                && (SystemClock.elapsedRealtime() - stageStartedAt)
+                >= PROVOCATIVE_DURATION_MS;
     }
 
     private void startProvocativeElements() {
@@ -95,6 +110,8 @@ public enum ConversationStage{
             return;
         }
         conversationStage = ConversationStage.PROVOCATIVE_ELEMENTS;
+
+        stageStartedAt = SystemClock.elapsedRealtime();
 
         //solicita ao examinador que encerre a apresentação e inicie
         //a conversa sobre os elementos provocadores.
@@ -109,14 +126,49 @@ public enum ConversationStage{
         }
     }
 
-    //verificar se a apresentação pessoal aacbou
+    //verificar se a apresentação pessoal acabou
     private void checkConversationStage(){
-        if(phase == Phase.LIVE && introductionTimeFinished()){
+        if(phase != Phase.LIVE && phase != Phase.RECONNECTING){
+            return;
+        }
+        //Verificar o termino da apresentação pessoal.
+        if(introductionTimeFinished()){
             startProvocativeElements();
+            return;
+        }
+        //verificar o termino dos elementos provocadores
+        if(provocativeTimeFinished()){
+            doFinish(null);
         }
     }
 
+    //iniciar a verificação periodica do tempo da apresentação pessoal.
+    private void startStageChecker(){
 
+        if(stageCheckTask !=null && !stageCheckTask.isDone()){
+            return;
+        }
+        stageCheckTask = stageScheduler.scheduleWithFixedDelay(
+                () -> control.execute(this:: checkConversationStage),
+                1,
+                1,
+                TimeUnit.SECONDS
+        );
+    }
+
+    private synchronized int nextSessionId(){
+        return ++sessionId;
+    }
+
+
+
+    //cancela a verificação periodicar do tempo de conversa.
+    private void stopStageChecker(){
+        if(stageCheckTask != null){
+            stageCheckTask.cancel(false);
+            stageCheckTask = null;
+        }
+    }
     public ConversationSession(Context context, Callback callback) {
         this.context = context.getApplicationContext();
         this.callback = callback;
@@ -137,7 +189,7 @@ public enum ConversationStage{
     public void finishWithoutEvaluation() {
         control.execute(() -> {
             if (phase != Phase.LIVE && phase != Phase.RECONNECTING) return;
-            sessionId++;
+            nextSessionId();
             teardownLive();
             deleteFiles();
             frozenSeconds = 0;
@@ -146,7 +198,7 @@ public enum ConversationStage{
     }
 
     public void abort() {
-        sessionId++;
+        nextSessionId();
         control.execute(() -> {
             teardownLive();
             deleteFiles();
@@ -189,11 +241,12 @@ public enum ConversationStage{
 
     private void doStart() {
         if (phase != Phase.IDLE && phase != Phase.ERROR) return;
-        final int sid = ++sessionId;
+
+        final int sid = nextSessionId();
         deleteFiles();
         transcript = new TranscriptBuffer();
         // Toda nova sessão começa pela etapa de apresentação pessoal.
-        conversationStage = conversationStage.INTRODUCTION;
+        conversationStage = ConversationStage.INTRODUCTION;
         frozenSeconds = 0;
         callback.onTranscript("", "");
         setPhase(Phase.PREPARING, null);
@@ -275,8 +328,11 @@ public enum ConversationStage{
             fail(sid, e.getMessage());
             return;
         }
-        liveStartedAt = SystemClock.elapsedRealtime();
+        liveStartedAt = SystemClock.elapsedRealtime(); // o início da sessão
+        stageStartedAt = SystemClock.elapsedRealtime(); // o início da etapa atual
         setPhase(Phase.LIVE, null);
+         // iniciar a contagem para a transição automática das etapas
+         startStageChecker();
         socket.sendText(config.kickoffText);
     }
 
@@ -350,7 +406,9 @@ public enum ConversationStage{
         try {
             wavFile = File.createTempFile("celpe_", ".wav", context.getCacheDir());
             WavFile.fromPcm(pcmFile, wavFile, AppConfig.INPUT_SAMPLE_RATE);
-            pcmFile.delete();
+            if (pcmFile.exists() && !pcmFile.delete()) {
+                Log.w("ConversationSession", "Não foi possível excluir o arquivo PCM.");
+            }
         } catch (IOException e) {
             fail(sid, "Não foi possível salvar a gravação: " + e.getMessage());
             return;
@@ -382,6 +440,7 @@ public enum ConversationStage{
     }
 
     private void teardownLive() {
+        stopStageChecker(); // verificar o tempo a cada segundo cancela a verificação para evitar tarefas desnecesaria
         if (socket != null) socket.close();
         if (mic != null) mic.stop();
         if (player != null) player.stop();
@@ -393,8 +452,13 @@ public enum ConversationStage{
     }
 
     private void deleteFiles() {
-        if (pcmFile != null) pcmFile.delete();
-        if (wavFile != null) wavFile.delete();
+        if (pcmFile != null && pcmFile.exists() && !pcmFile.delete()) {
+            Log.w("ConversationSession", "Não foi possível excluir o arquivo PCM.");
+        }
+
+        if (wavFile != null && wavFile.exists() && !wavFile.delete()) {
+            Log.w("ConversationSession", "Não foi possível excluir o arquivo WAV.");
+        }
         pcmFile = null;
         wavFile = null;
     }
