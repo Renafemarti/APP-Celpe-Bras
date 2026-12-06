@@ -347,6 +347,7 @@ public final class ConversationSession {
                 if (pl != null) pl.flush();
                 break;
             case INPUT_TEXT:
+                if (!TranscriptFilter.isLatinText(event.text)) break;
                 transcript.addUserFragment(event.text);
                 publishTranscript();
                 break;
