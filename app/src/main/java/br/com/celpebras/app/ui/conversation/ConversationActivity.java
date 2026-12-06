@@ -3,6 +3,7 @@ package br.com.celpebras.app.ui.conversation;
 import android.Manifest;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
+import android.content.res.Configuration;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
@@ -38,6 +39,9 @@ public final class ConversationActivity extends AppCompatActivity {
     private TextView tvAgent;
     private TextView tvUser;
     private TextView tvStatus;
+    private TextView tvAgentName;
+    private TextView tvAgentTagline;
+    private boolean landscape;
     private ProgressBar progress;
     private ScrollView scroll;
     private MaterialButton btnMain;
@@ -64,6 +68,9 @@ public final class ConversationActivity extends AppCompatActivity {
         tvAgent = findViewById(R.id.tvAgent);
         tvUser = findViewById(R.id.tvUser);
         tvStatus = findViewById(R.id.tvStatus);
+        tvAgentName = findViewById(R.id.tvAgentName); // não existe no layout horizontal
+        tvAgentTagline = findViewById(R.id.tvAgentTagline);
+        landscape = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
         progress = findViewById(R.id.progress);
         scroll = findViewById(R.id.scroll);
         btnMain = findViewById(R.id.btnMain);
@@ -196,6 +203,10 @@ public final class ConversationActivity extends AppCompatActivity {
     }
 
     private void renderStatusAndButtons(ConversationViewModel.UiState state) {
+            boolean showIntro = !landscape && (state.phase == Phase.IDLE || state.phase == Phase.ERROR);
+        int introVisibility = showIntro ? View.VISIBLE : View.GONE;
+        if (tvAgentName != null) tvAgentName.setVisibility(introVisibility);
+        if (tvAgentTagline != null) tvAgentTagline.setVisibility(introVisibility);
         int statusRes;
         boolean error = false;
         boolean showProgress = false;
@@ -251,7 +262,7 @@ public final class ConversationActivity extends AppCompatActivity {
                 break;
             case IDLE:
             default:
-                statusRes = R.string.status_idle;
+                statusRes = showIntro ? R.string.status_idle : 0;
                 buttonText = R.string.btn_start;
                 break;
         }
@@ -266,7 +277,8 @@ public final class ConversationActivity extends AppCompatActivity {
             tvStatus.setText(text);
             tvStatus.setTextColor(ContextCompat.getColor(this, R.color.text_secondary));
         }
-
+        
+        tvStatus.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE);
         progress.setVisibility(showProgress ? View.VISIBLE : View.GONE);
         btnDiscard.setVisibility(discardVisible ? View.VISIBLE : View.GONE);
         btnMain.setText(buttonText);
