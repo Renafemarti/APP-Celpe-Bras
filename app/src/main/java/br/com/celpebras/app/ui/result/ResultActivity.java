@@ -17,6 +17,7 @@ import br.com.celpebras.app.R;
 import br.com.celpebras.app.data.model.EvaluationReport;
 import br.com.celpebras.app.ui.SystemBars;
 import br.com.celpebras.app.util.Formatters;
+import br.com.celpebras.app.ui.conversation.ConversationActivity;
 import java.util.List;
 
 public final class ResultActivity extends AppCompatActivity {
@@ -43,8 +44,12 @@ public final class ResultActivity extends AppCompatActivity {
         setContentView(R.layout.activity_result);
         SystemBars.applyPadding(findViewById(R.id.root));
         findViewById(R.id.btnBack).setOnClickListener(v -> finish());
-        findViewById(R.id.btnAgain).setOnClickListener(v -> finish());
-
+        findViewById(R.id.btnAgain).setOnClickListener(v -> {
+            startActivity(
+                    ConversationActivity.intent(this, true)
+            );
+            finish();
+        });
         bindScore(report);
         bindCriteria(report);
         bindFeedback(report);
@@ -54,6 +59,15 @@ public final class ResultActivity extends AppCompatActivity {
     private void bindScore(EvaluationReport report) {
         ((TextView) findViewById(R.id.tvFinalScore)).setText(Formatters.score(report.notaFinal, "–"));
         ((TextView) findViewById(R.id.tvLevel)).setText(report.nivel != null ? report.nivel : "");
+        TextView tvAnalyticScore = findViewById(R.id.tvAnalyticScore);
+
+        if (report.notaAnalitica != null) {
+            tvAnalyticScore.setText(
+                    "Nota analítica: " + Formatters.score(report.notaAnalitica, "–") + "/5"
+            );
+        } else {
+            tvAnalyticScore.setVisibility(View.GONE);
+        }
         StringBuilder meta = new StringBuilder();
         if (report.contexto != null) {
             if (report.contexto.tema != null) meta.append(report.contexto.tema);

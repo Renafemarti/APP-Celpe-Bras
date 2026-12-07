@@ -6,8 +6,6 @@
     <string name="conversation_subtitle">Prática oral</string>
     <string name="agent_name">Agente de IA</string>
     <string name="agent_tagline">Seu parceiro nessa prova</string>
-    <string name="timer_format">%1$s · meta: %2$d min de conversa</string>
-    <string name="timer_goal_reached">%1$s · meta de %2$d min atingida</string>
     <string name="label_agent">AGENTE DE IA</string>
     <string name="label_user">SUA RESPOSTA</string>
     <string name="agent_placeholder">Olá! Sobre o que vamos conversar hoje?</string>
@@ -28,7 +26,6 @@
     <string name="status_finishing">Finalizando a gravação…</string>
     <string name="status_evaluating">Avaliando sua conversa. Isso pode levar alguns minutos…</string>
     <string name="status_reconnecting">Reconectando sem perder a conversa…</string>
-    <string name="status_session_renewing">O serviço está renovando a conexão…</string>
     <string name="status_too_short">Conversa curta demais para avaliar. Tente falar por pelo menos %1$d segundos.</string>
     <string name="status_ended_without_eval">Conversa encerrada sem avaliação. A gravação foi descartada.</string>
     <string name="status_left_app">A conversa foi encerrada porque o app saiu da tela.</string>

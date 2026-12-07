@@ -8,7 +8,7 @@ if (localFile.exists()) {
     localFile.withInputStream { localProps.load(it) }
 }
 def apiBaseUrl = localProps.getProperty('api.base.url', 'http://10.0.2.2:8000').trim()
-def appKey = localProps.getProperty('app.key', '').trim()
+def appKey = localProps.getProperty('app_key', '').trim()
 
 android {
     namespace 'br.com.celpebras.app'
