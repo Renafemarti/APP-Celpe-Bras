@@ -17,9 +17,11 @@ import androidx.activity.SystemBarStyle;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import br.com.celpebras.app.R;
+import br.com.celpebras.app.data.HistorySync;
 import br.com.celpebras.app.data.PracticeHistory;
 import br.com.celpebras.app.data.model.EvaluationReport;
 import br.com.celpebras.app.ui.SystemBars;
+import br.com.celpebras.app.ui.login.AuthGuard;
 import br.com.celpebras.app.ui.nav.BottomNav;
 import br.com.celpebras.app.util.Formatters;
 import java.util.ArrayList;
@@ -51,6 +53,7 @@ public final class FeedbackActivity extends AppCompatActivity {
                 SystemBarStyle.dark(Color.TRANSPARENT),
                 SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT));
         super.onCreate(savedInstanceState);
+        if (AuthGuard.redirectIfSignedOut(this)) return;
         setContentView(R.layout.activity_feedback);
         SystemBars.applyPadding(findViewById(R.id.root), findViewById(R.id.bottomNav));
 
@@ -70,7 +73,9 @@ public final class FeedbackActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (contentGroup == null) return;
         bind();
+        HistorySync.refresh(this, this::bind);
     }
 
     private void bind() {

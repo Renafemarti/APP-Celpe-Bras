@@ -94,7 +94,7 @@ public final class LoginActivity extends AppCompatActivity {
         tvSwitchPrompt.setText(registerMode ? R.string.login_have_account : R.string.login_no_account);
         btnSwitch.setText(registerMode ? R.string.login_sign_in : R.string.login_sign_up);
         btnForgot.setVisibility(registerMode ? View.INVISIBLE : View.VISIBLE);
-        etPassword.setAutofillHints(registerMode ? View.AUTOFILL_HINT_NEW_PASSWORD : View.AUTOFILL_HINT_PASSWORD);
+        etPassword.setAutofillHints(registerMode ? "newPassword" : "password");
     }
 
     private void submit() {
