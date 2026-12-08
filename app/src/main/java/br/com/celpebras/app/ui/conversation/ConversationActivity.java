@@ -7,6 +7,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.Button;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -36,12 +37,13 @@ public final class ConversationActivity extends AppCompatActivity {
     private OrbView orb;
     private TextView tvTimer;
     private TextView tvAgent;
-    private TextView tvUser;
     private TextView tvStatus;
+    private TextView tvSpeechState;
     private ProgressBar progress;
     private ScrollView scroll;
     private MaterialButton btnMain;
     private MaterialButton btnDiscard;
+    private Button buttonPausa, buttonRetomar, buttonRepetir;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable ticker = new Runnable() {
@@ -62,14 +64,31 @@ public final class ConversationActivity extends AppCompatActivity {
         orb = findViewById(R.id.orb);
         tvTimer = findViewById(R.id.tvTimer);
         tvAgent = findViewById(R.id.tvAgent);
-        tvUser = findViewById(R.id.tvUser);
+        //tvUser = findViewById(R.id.tvUser);
+        tvSpeechState = findViewById(R.id.tvSpeechState);
         tvStatus = findViewById(R.id.tvStatus);
         progress = findViewById(R.id.progress);
         scroll = findViewById(R.id.scroll);
         btnMain = findViewById(R.id.btnMain);
         btnDiscard = findViewById(R.id.btnDiscard);
 
+
         viewModel = new ViewModelProvider(this).get(ConversationViewModel.class);
+
+        findViewById(R.id.buttonPausa).setOnClickListener(v -> {
+            viewModel.pause();
+            Toast.makeText(this, "Conversa pausada", Toast.LENGTH_SHORT).show();
+        });
+
+        findViewById(R.id.buttonRetomar).setOnClickListener(v -> {
+            viewModel.resumeConversation();
+            Toast.makeText(this, "Conversa retomada", Toast.LENGTH_SHORT).show();
+        });
+
+        findViewById(R.id.buttonRepetir).setOnClickListener(v -> {
+            viewModel.repeatLast();
+            Toast.makeText(this, "Solicitando repetição...", Toast.LENGTH_SHORT).show();
+        });
 
         micPermission = registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
             if (granted) {
@@ -186,11 +205,7 @@ public final class ConversationActivity extends AppCompatActivity {
         boolean noAgent = state.agentText == null || state.agentText.isEmpty();
         tvAgent.setText(noAgent ? getString(R.string.agent_placeholder) : state.agentText);
 
-        boolean noUser = state.userText == null || state.userText.isEmpty();
-        tvUser.setText(noUser ? getString(R.string.user_placeholder) : state.userText);
-        tvUser.setTextColor(ContextCompat.getColor(this, noUser ? R.color.text_secondary : R.color.navy));
-
-        if (state.phase == Phase.LIVE && (!noUser || !noAgent)) {
+        if (state.phase == Phase.LIVE && !noAgent) {
             scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
         }
     }
@@ -289,5 +304,15 @@ public final class ConversationActivity extends AppCompatActivity {
                 ? getString(R.string.timer_goal_reached, clock, goal)
                 : getString(R.string.timer_format, clock, goal));
         orb.setLevel(phase == Phase.LIVE ? viewModel.getLevel() : 0f);
+        if (phase == Phase.LIVE || phase == Phase.RECONNECTING) {
+            if (viewModel.isAgentSpeaking()) {
+                tvSpeechState.setText("Falando");
+            } else {
+                tvSpeechState.setText("Te ouvindo");
+            }
+            tvSpeechState.setVisibility(View.VISIBLE);
+        } else {
+            tvSpeechState.setVisibility(View.GONE);
+        }
     }
 }

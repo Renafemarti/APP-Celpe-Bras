@@ -13,6 +13,9 @@
     <string name="agent_placeholder">Olá! Sobre o que vamos conversar hoje?</string>
     <string name="user_placeholder">Sua resposta aparecerá aqui enquanto você fala…</string>
     <string name="back">Voltar</string>
+    <string name="nav_home">Início</string>
+    <string name="nav_oral">Prova Oral</string>
+    <string name="nav_feedback">Feedback</string>
 
     <string name="btn_start">Começar a falar</string>
     <string name="btn_cancel">Cancelar</string>
@@ -59,4 +62,10 @@
     <string name="result_tap_details">Toque em um critério para ver a justificativa.</string>
     <string name="result_practice_again">Praticar novamente</string>
     <string name="result_load_error">Não foi possível abrir o relatório.</string>
+    <string name="speech_state_speaking">Falando</string>
+    <string name="speech_state_listening">Te ouvindo</string>
+    <string name="label_control">CONTROLE DA CONVERSA</string>
+    <string name="btn_pause">Pausa</string>
+    <string name="btn_resume">Retomar</string>
+    <string name="btn_repeat">Repetir</string>
 </resources>

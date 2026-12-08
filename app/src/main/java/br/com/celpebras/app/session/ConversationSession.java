@@ -159,6 +159,29 @@ public final class ConversationSession {
     private synchronized int nextSessionId(){
         return ++sessionId;
     }
+    private volatile boolean paused = false;
+
+     //métodos de pausa
+    public void pause() {
+    control.execute(() ->{
+        paused = true;
+    });
+    }
+    public void resumeConversation(){
+        control.execute(() ->{
+            paused = false;
+
+        });
+    }
+
+    public void repeatLast(){
+        control.execute(() ->{
+            LiveSocket s = socket;
+            if(s != null && s.isReady()){
+                s.sendText("Poderia repetir a última pergunta ou instrução, por favor?");
+            }
+        });
+    }
 
 
 
@@ -235,6 +258,12 @@ public final class ConversationSession {
         return p != null ? p.getLevel() : 0f;
     }
 
+
+    public boolean isAgentSpeaking() {
+        SpeakerPlayer p = player;
+        return p != null && p.isSpeaking();
+    }
+
     public int getGoalMinutes() {
         return config != null ? config.goalMinutes : 20;
     }
@@ -309,8 +338,10 @@ public final class ConversationSession {
             mic = new MicCapture(new MicCapture.Listener() {
                 @Override
                 public void onChunk(byte[] pcm, int length) {
-                    LiveSocket s = socket;
-                    if (s != null) s.sendAudio(pcm, length);
+                    if (!paused) {
+                        LiveSocket s = socket;
+                        if (s != null) s.sendAudio(pcm, length);
+                    }
                 }
 
                 @Override

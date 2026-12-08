@@ -23,6 +23,7 @@ android {
 
         buildConfigField 'String', 'API_BASE_URL', "\"${apiBaseUrl}\""
         buildConfigField 'String', 'APP_KEY', "\"${appKey}\""
+
     }
 
     buildFeatures {

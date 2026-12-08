@@ -110,6 +110,20 @@ public final class ConversationViewModel extends AndroidViewModel {
     public float getLevel() {
         return Math.max(session.getInputLevel(), session.getOutputLevel());
     }
+    public boolean isAgentSpeaking() {
+        return session.isAgentSpeaking();
+    }
+    public void pause() {
+        session.pause();
+    }
+
+    public void resumeConversation() {
+        session.resumeConversation();
+    }
+
+    public void repeatLast() {
+        session.repeatLast();
+    }
 
     @Override
     protected void onCleared() {
