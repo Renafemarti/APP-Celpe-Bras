@@ -186,6 +186,16 @@
         android:paddingEnd="24dp"
         android:paddingBottom="20dp">
 
+        <TextView
+            android:id="@+id/tvGuestNotice"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:text="@string/result_guest_notice"
+            android:textColor="@color/text_secondary"
+            android:textSize="13sp"
+            android:visibility="gone" />
+
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnAgain"
             style="@style/Button.Main"

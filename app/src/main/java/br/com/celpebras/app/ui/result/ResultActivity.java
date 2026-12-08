@@ -23,8 +23,17 @@ import java.util.List;
 public final class ResultActivity extends AppCompatActivity {
     private static final String EXTRA_REPORT = "report_json";
 
+    private static final String EXTRA_GUEST = "guest";
+
     public static Intent intent(Context context, String reportJson) {
-        return new Intent(context, ResultActivity.class).putExtra(EXTRA_REPORT, reportJson);
+        return intent(context, reportJson, false);
+    }
+
+    /** {@code guest}: visitante, a avaliação é só exibida (não foi guardada em nenhuma conta). */
+    public static Intent intent(Context context, String reportJson, boolean guest) {
+        return new Intent(context, ResultActivity.class)
+                .putExtra(EXTRA_REPORT, reportJson)
+                .putExtra(EXTRA_GUEST, guest);
     }
 
     @Override
@@ -45,10 +54,15 @@ public final class ResultActivity extends AppCompatActivity {
         SystemBars.applyPadding(findViewById(R.id.root));
         findViewById(R.id.btnBack).setOnClickListener(v -> finish());
         findViewById(R.id.btnAgain).setOnClickListener(v -> finish());
-        BottomNav.setup(this, BottomNav.Tab.ORAL, tab -> {
-            if (tab == BottomNav.Tab.ORAL) finish();
-            else BottomNav.go(this, tab);
-        });
+        if (getIntent().getBooleanExtra(EXTRA_GUEST, false)) {
+            findViewById(R.id.bottomNav).setVisibility(View.GONE);
+            findViewById(R.id.tvGuestNotice).setVisibility(View.VISIBLE);
+        } else {
+            BottomNav.setup(this, BottomNav.Tab.ORAL, tab -> {
+                if (tab == BottomNav.Tab.ORAL) finish();
+                else BottomNav.go(this, tab);
+            });
+        }
 
         bindScore(report);
         bindCriteria(report);
