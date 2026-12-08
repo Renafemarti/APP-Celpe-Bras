@@ -4,7 +4,7 @@
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/feedback_bg"
+    android:background="@color/white"
     android:orientation="vertical">
 
     <!-- Estado vazio: ainda não há nenhuma prática avaliada -->
@@ -24,7 +24,7 @@
             android:layout_height="wrap_content"
             android:fontFamily="@font/abril_fatface"
             android:text="@string/feedback_empty_title"
-            android:textColor="@color/feedback_card"
+            android:textColor="@color/navy"
             android:textSize="32sp" />
 
         <TextView
@@ -33,7 +33,7 @@
             android:layout_marginTop="12dp"
             android:gravity="center"
             android:text="@string/feedback_empty_message"
-            android:textColor="@color/feedback_card"
+            android:textColor="@color/text_secondary"
             android:textSize="16sp" />
 
         <com.google.android.material.button.MaterialButton
@@ -43,8 +43,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
             android:text="@string/feedback_empty_action"
-            android:textColor="@color/navy"
-            app:backgroundTint="@color/feedback_amber" />
+            />
     </LinearLayout>
 
     <ScrollView
@@ -72,14 +71,14 @@
                 android:gravity="center_vertical"
                 android:minHeight="48dp"
                 android:text="@string/feedback_back_home"
-                android:textColor="@color/feedback_card"
+                android:textColor="@color/primary"
                 android:textSize="18sp" />
 
             <TextView
                 android:id="@+id/tvTask"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textColor="@color/feedback_card"
+                android:textColor="@color/text_secondary"
                 android:textSize="16sp" />
 
             <LinearLayout
@@ -95,7 +94,7 @@
                     android:layout_height="wrap_content"
                     android:fontFamily="@font/abril_fatface"
                     android:includeFontPadding="false"
-                    android:textColor="@color/feedback_card"
+                    android:textColor="@color/primary"
                     android:textSize="88sp" />
 
                 <LinearLayout
@@ -109,14 +108,14 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/feedback_out_of"
-                        android:textColor="@color/feedback_card"
+                        android:textColor="@color/text_secondary"
                         android:textSize="18sp" />
 
                     <TextView
                         android:id="@+id/tvLevel"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:textColor="@color/feedback_card"
+                        android:textColor="@color/navy"
                         android:textSize="18sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -128,7 +127,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
                 android:lineSpacingMultiplier="1.1"
-                android:textColor="@color/feedback_card"
+                android:textColor="@color/body_indigo"
                 android:textSize="17sp" />
 
             <TextView
@@ -136,7 +135,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="24dp"
                 android:text="@string/feedback_criteria"
-                android:textColor="@color/feedback_card"
+                android:textColor="@color/navy"
                 android:textSize="18sp"
                 android:textStyle="bold" />
 
@@ -144,7 +143,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:background="@drawable/bg_card_feedback"
+                android:background="@drawable/bg_card_soft"
                 android:orientation="vertical"
                 android:padding="12dp">
 
@@ -183,7 +182,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="24dp"
                 android:text="@string/feedback_in_speech"
-                android:textColor="@color/feedback_card"
+                android:textColor="@color/navy"
                 android:textSize="18sp"
                 android:textStyle="bold" />
 
@@ -192,7 +191,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:background="@drawable/bg_card_feedback"
+                android:background="@drawable/bg_card_soft"
                 android:orientation="vertical"
                 android:padding="16dp" />
 
@@ -203,8 +202,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="20dp"
                 android:text="@string/feedback_practice_again"
-                android:textColor="@color/navy"
-                app:backgroundTint="@color/feedback_amber" />
+                />
         </LinearLayout>
     </ScrollView>
 

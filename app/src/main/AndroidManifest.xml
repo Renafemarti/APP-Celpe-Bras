@@ -45,6 +45,11 @@
             android:screenOrientation="portrait" />
 
         <activity
+            android:name=".ui.progress.ProgressActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <activity
             android:name=".ui.result.ResultActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
