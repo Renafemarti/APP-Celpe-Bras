@@ -59,4 +59,60 @@
     <string name="result_tap_details">Toque em um critério para ver a justificativa.</string>
     <string name="result_practice_again">Praticar novamente</string>
     <string name="result_load_error">Não foi possível abrir o relatório.</string>
+
+    <string name="coming_soon">Disponível em breve.</string>
+
+    <!-- Navegação -->
+    <string name="nav_home">Início</string>
+    <string name="nav_oral">Oral</string>
+    <string name="nav_feedback">Feedback</string>
+
+    <!-- Login -->
+    <string name="login_brand">CELPE-BRAS</string>
+    <string name="login_title">Bem-vindo(a)!</string>
+    <string name="login_subtitle">Entre na sua conta para continuar seus estudos</string>
+    <string name="login_email">E-mail</string>
+    <string name="login_email_hint">seu@email.com</string>
+    <string name="login_password">Senha</string>
+    <string name="login_password_hint">••••••••</string>
+    <string name="login_forgot">Esqueceu a senha?</string>
+    <string name="login_submit">Entrar</string>
+    <string name="login_no_account">Ainda não tem uma conta?</string>
+    <string name="login_sign_up">Criar conta</string>
+    <string name="login_error_email">Digite um e-mail válido.</string>
+    <string name="login_error_password">Digite sua senha.</string>
+
+    <string name="home_eyebrow">CELPE-BRAS · Preparação para o exame</string>
+    <string name="home_title">Olá, estudante!</string>
+    <string name="home_subtitle">Vamos continuar sua preparação?</string>
+    <string name="home_progress">Seu progresso</string>
+    <string name="home_progress_percent">%1$d%%</string>
+    <string name="home_practice_title">O que deseja praticar?</string>
+    <string name="home_card_oral_title">Prática oral</string>
+    <string name="home_card_oral_subtitle">Converse com a IA</string>
+    <string name="home_card_progress_title">Meu progresso</string>
+    <string name="home_card_progress_subtitle">Veja sua evolução</string>
+    <string name="home_card_feedback_title">Feedbacks</string>
+    <string name="home_card_feedback_subtitle">Veja suas avaliações</string>
+
+    <!-- feedback -->
+    <string name="feedback_back_home">‹ Início</string>
+    <string name="feedback_task">Prática oral · %1$s</string>
+    <string name="feedback_out_of">de 5</string>
+    <string name="feedback_criteria">Critérios</string>
+    <string name="feedback_goal">meta %1$s</string>
+    <string name="feedback_delta_up">+%1$s na última</string>
+    <string name="feedback_delta_down">−%1$s na última</string>
+    <string name="feedback_delta_same">igual à última</string>
+    <string name="feedback_delta_first">primeira prática</string>
+    <string name="feedback_not_rated">sem nota</string>
+    <string name="feedback_below_goal">Abaixo da meta: %1$s</string>
+    <string name="feedback_at_goal">Meta atingida: %1$s</string>
+    <string name="feedback_in_speech">Na sua fala</string>
+    <string name="feedback_no_evidence">Não há trechos da sua fala registrados para este critério.</string>
+    <string name="feedback_practice_again">Praticar novamente</string>
+    <string name="feedback_gauge_description">%1$s: %2$s de 5, meta %3$s</string>
+    <string name="feedback_empty_title">Nenhuma avaliação ainda</string>
+    <string name="feedback_empty_message">Faça uma prática oral para ver aqui o seu feedback por critério.</string>
+    <string name="feedback_empty_action">Começar prática oral</string>
 </resources>

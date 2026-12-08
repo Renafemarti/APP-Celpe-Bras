@@ -15,4 +15,11 @@
     <color name="white">#FFFFFF</color>
     <color name="disabled_bg">#BFC3E0</color>
     <color name="disabled_text">#566086</color>
+    <color name="body_indigo">#474C8C</color>
+    <color name="feedback_bg">#18281C</color>
+    <color name="feedback_card">#FFFAFA</color>
+    <color name="feedback_amber">#E5A000</color>
+    <color name="gauge_blue">#2331C9</color>
+    <color name="gauge_track">#E3E5F7</color>
+    <color name="highlight_pink">#C2185B</color>
 </resources>
