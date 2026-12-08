@@ -36,6 +36,8 @@ class Settings:
     debug_audio_dir: str
     http_base: str
     ws_base: str
+    supabase_url: str = ""
+    supabase_service_key: str = ""
 
     @property
     def gemini_ws_url(self) -> str:
@@ -67,4 +69,6 @@ def get_settings() -> Settings:
         debug_audio_dir=os.getenv("DEBUG_SAVE_AUDIO_DIR", "").strip(),
         http_base=os.getenv("GEMINI_HTTP_BASE", "https://generativelanguage.googleapis.com").strip().rstrip("/"),
         ws_base=os.getenv("GEMINI_WS_BASE", "wss://generativelanguage.googleapis.com").strip().rstrip("/"),
+        supabase_url=os.getenv("SUPABASE_URL", "").strip().rstrip("/"),
+        supabase_service_key=os.getenv("SUPABASE_SERVICE_KEY", "").strip(),
     )
