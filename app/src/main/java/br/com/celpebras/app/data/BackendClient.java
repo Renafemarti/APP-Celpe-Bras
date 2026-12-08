@@ -2,6 +2,8 @@ package br.com.celpebras.app.data;
 
 import br.com.celpebras.app.config.AppConfig;
 import br.com.celpebras.app.data.model.SessionConfig;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.File;
@@ -20,8 +22,14 @@ import okhttp3.ResponseBody;
 
 public final class BackendClient {
 
-    public static final class BackendException extends IOException {
+    public static class BackendException extends IOException {
         public BackendException(String message) {
+            super(message);
+        }
+    }
+
+    public static final class SessionExpiredException extends BackendException {
+        public SessionExpiredException(String message) {
             super(message);
         }
     }
@@ -48,7 +56,28 @@ public final class BackendClient {
         }
     }
 
-    public String evaluate(File wav, String transcript, int durationSeconds) throws IOException {
+    public JsonArray fetchPractices(String token) throws IOException {
+        Request.Builder builder = new Request.Builder().url(AppConfig.apiBaseUrl() + "/praticas").get();
+        addKey(builder);
+        addToken(builder, token);
+        String body = execute(shortClient, builder.build());
+        try {
+            JsonArray items = JsonParser.parseString(body).getAsJsonObject().getAsJsonArray("items");
+            JsonArray result = new JsonArray();
+            for (JsonElement element : items) {
+                JsonObject item = element.getAsJsonObject();
+                JsonObject entry = new JsonObject();
+                entry.addProperty("t", item.get("created_at").getAsLong());
+                entry.add("report", item.get("report"));
+                result.add(entry);
+            }
+            return result;
+        } catch (RuntimeException e) {
+            throw new BackendException("Resposta inesperada do servidor ao buscar o histórico.");
+        }
+    }
+
+    public String evaluate(File wav, String transcript, int durationSeconds, String token) throws IOException {
         RequestBody form = new MultipartBody.Builder()
                 .setType(MultipartBody.FORM)
                 .addFormDataPart("transcript", transcript)
@@ -57,6 +86,7 @@ public final class BackendClient {
                 .build();
         Request.Builder builder = new Request.Builder().url(AppConfig.apiBaseUrl() + "/avaliacao").post(form);
         addKey(builder);
+        if (token != null) addToken(builder, token);
         return execute(longClient, builder.build());
     }
 
@@ -64,12 +94,20 @@ public final class BackendClient {
         if (!AppConfig.appKey().isEmpty()) builder.header("X-App-Key", AppConfig.appKey());
     }
 
+    private void addToken(Request.Builder builder, String token) {
+        builder.header("Authorization", "Bearer " + token);
+    }
+
     private String execute(OkHttpClient client, Request request) throws IOException {
         try (Response response = client.newCall(request).execute()) {
             ResponseBody responseBody = response.body();
             String text = responseBody != null ? responseBody.string() : "";
             if (response.isSuccessful()) return text;
-            throw new BackendException(describeError(response.code(), text));
+            String message = describeError(response.code(), text);
+            if (response.code() == 401 && request.header("Authorization") != null) {
+                throw new SessionExpiredException(message);
+            }
+            throw new BackendException(message);
         } catch (BackendException e) {
             throw e;
         } catch (UnknownHostException | ConnectException e) {

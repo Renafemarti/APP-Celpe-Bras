@@ -10,6 +10,7 @@ import br.com.celpebras.app.audio.MicCapture;
 import br.com.celpebras.app.audio.SpeakerPlayer;
 import br.com.celpebras.app.audio.WavFile;
 import br.com.celpebras.app.config.AppConfig;
+import br.com.celpebras.app.data.AuthStore;
 import br.com.celpebras.app.data.BackendClient;
 import br.com.celpebras.app.data.model.EvaluationReport;
 import br.com.celpebras.app.data.model.SessionConfig;
@@ -425,7 +426,13 @@ public final class ConversationSession {
         final int seconds = recordedSeconds;
         evaluator.execute(() -> {
             try {
-                String json = backend.evaluate(wav, text, seconds);
+                String token;
+                try {
+                    token = AuthStore.get(context).freshAccessToken();
+                } catch (BackendClient.SessionExpiredException expired) {
+                    token = null; // sessão perdida: a avaliação é feita como visitante (não fica guardada)
+                }
+                String json = backend.evaluate(wav, text, seconds, token);
                 EvaluationReport.fromJson(json);
                 if (sid != sessionId) return;
                 deleteFiles();

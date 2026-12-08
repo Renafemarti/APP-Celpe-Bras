@@ -1,6 +1,8 @@
 package br.com.celpebras.app.ui.conversation;
 
 import android.Manifest;
+import android.content.Context;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.content.res.Configuration;
@@ -24,6 +26,7 @@ import br.com.celpebras.app.R;
 import br.com.celpebras.app.data.PracticeHistory;
 import br.com.celpebras.app.session.ConversationSession.Phase;
 import br.com.celpebras.app.ui.SystemBars;
+import br.com.celpebras.app.ui.login.AuthGuard;
 import br.com.celpebras.app.ui.nav.BottomNav;
 import br.com.celpebras.app.ui.result.ResultActivity;
 import br.com.celpebras.app.util.Formatters;
@@ -33,6 +36,13 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 public final class ConversationActivity extends AppCompatActivity {
     private static final long TICK_MS = 50;
 
+    private static final String EXTRA_GUEST = "guest";
+
+    public static Intent guestIntent(Context context) {
+        return new Intent(context, ConversationActivity.class).putExtra(EXTRA_GUEST, true);
+    }
+
+    private boolean guest;
     private ConversationViewModel viewModel;
     private ActivityResultLauncher<String> micPermission;
 
@@ -62,9 +72,12 @@ public final class ConversationActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         EdgeToEdge.enable(this);
         super.onCreate(savedInstanceState);
+        guest = getIntent().getBooleanExtra(EXTRA_GUEST, false);
+        if (!guest && AuthGuard.redirectIfSignedOut(this)) return;
         setContentView(R.layout.activity_conversation);
         SystemBars.applyPadding(findViewById(R.id.root));
-
+        View bottomNav = findViewById(R.id.bottomNav);
+        if (guest && bottomNav != null) bottomNav.setVisibility(View.GONE);
         orb = findViewById(R.id.orb);
         tvTimer = findViewById(R.id.tvTimer);
         tvAgent = findViewById(R.id.tvAgent);
@@ -105,8 +118,8 @@ public final class ConversationActivity extends AppCompatActivity {
         viewModel.getReport().observe(this, json -> {
             if (json != null) {
                 viewModel.consumeReport();
-                PracticeHistory.get(this).add(json);
-                startActivity(ResultActivity.intent(this, json));
+                if (!guest) PracticeHistory.get(this).add(json);
+                startActivity(ResultActivity.intent(this, json, guest));
             }
         });
     }

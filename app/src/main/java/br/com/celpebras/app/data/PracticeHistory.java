@@ -11,7 +11,6 @@ import com.google.gson.JsonParser;
 import java.util.ArrayList;
 import java.util.List;
 
-
 public final class PracticeHistory {
     public static final int MAX_ENTRIES = 30;
 
@@ -56,6 +55,26 @@ public final class PracticeHistory {
         JsonArray old = readArray();
         for (int i = 0; i < old.size() && updated.size() < MAX_ENTRIES; i++) updated.add(old.get(i));
         prefs.edit().putString(KEY_ENTRIES, updated.toString()).apply();
+    }
+
+    public synchronized void replaceAll(JsonArray entries) {
+        JsonArray valid = new JsonArray();
+        for (JsonElement element : entries) {
+            if (valid.size() >= MAX_ENTRIES) break;
+            try {
+                JsonObject object = element.getAsJsonObject();
+                object.get("t").getAsLong();
+                EvaluationReport.fromJson(object.get("report").toString());
+                valid.add(object);
+            } catch (RuntimeException ignored) {
+                //entrada inválida pula
+            }
+        }
+        prefs.edit().putString(KEY_ENTRIES, valid.toString()).apply();
+    }
+
+    public synchronized void clear() {
+        prefs.edit().remove(KEY_ENTRIES).apply();
     }
 
     public synchronized List<Entry> all() {
