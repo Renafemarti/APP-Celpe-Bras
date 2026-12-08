@@ -11,10 +11,11 @@ from typing import Any
 import httpx
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, Form, Request, UploadFile, WebSocket
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
-from . import evaluation, live
+from . import evaluation, live, supabase
 from .config import Settings, get_settings
 from .errors import ApiError
 
@@ -38,6 +39,36 @@ async def api_error_handler(_: Request, exc: ApiError) -> JSONResponse:
     return JSONResponse(status_code=exc.status, content=exc.to_dict())
 
 
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(_: Request, __: RequestValidationError) -> JSONResponse:
+    return JSONResponse(
+        status_code=422,
+        content={"error": {"code": "invalid_request", "message": "Dados da requisição inválidos."}},
+    )
+
+
+def _bearer_token(request: Request) -> str:
+    header = request.headers.get("authorization", "")
+    scheme, _, value = header.partition(" ")
+    return value.strip() if scheme.lower() == "bearer" else ""
+
+
+def _user_from_request(request: Request, settings: Settings) -> dict[str, Any] | None:
+    """Dono do token Bearer (Supabase), ou None se não há token ou ele não vale (visitante)."""
+    token = _bearer_token(request)
+    if not token:
+        return None
+    with httpx.Client() as client:
+        return supabase.get_user(settings, client, token)
+
+
+async def require_user(request: Request, settings: Settings = Depends(settings_dep)) -> dict[str, Any]:
+    user = await run_in_threadpool(_user_from_request, request, settings)
+    if user is None:
+        raise ApiError(401, "invalid_session", "Sua sessão expirou. Entre novamente.")
+    return user
+
+
 @app.get("/health")
 async def health(settings: Settings = Depends(settings_dep)) -> dict[str, Any]:
     return {
@@ -56,6 +87,19 @@ async def create_session(request: Request, settings: Settings = Depends(settings
             return live.build_session(settings, client, request.url.scheme, request.url.netloc)
 
     return await run_in_threadpool(work)
+
+
+@app.get("/praticas", dependencies=[Depends(require_app_key)])
+async def list_practices(
+    limit: int = 30,
+    user: dict[str, Any] = Depends(require_user),
+    settings: Settings = Depends(settings_dep),
+) -> dict[str, Any]:
+    def work() -> list[dict[str, Any]]:
+        with httpx.Client() as client:
+            return supabase.list_evaluations(settings, client, user["id"], limit)
+
+    return {"items": await run_in_threadpool(work)}
 
 
 @app.websocket("/ws/live")
@@ -92,8 +136,17 @@ def _save_debug_copy(settings: Settings, wav_path: Path) -> None:
         logging.getLogger("celpe.main").warning("não foi possível salvar o áudio de diagnóstico: %s", exc)
 
 
+def _store_report(settings: Settings, user_id: str, report: dict[str, Any]) -> None:
+    try:
+        with httpx.Client() as client:
+            supabase.save_evaluation(settings, client, user_id, report)
+    except Exception:  # noqa: BLE001 - falha ao guardar não pode perder a avaliação já feita
+        logging.getLogger("celpe.main").exception("não foi possível guardar a avaliação do usuário %s", user_id)
+
+
 @app.post("/avaliacao", dependencies=[Depends(require_app_key)])
 async def create_evaluation(
+    request: Request,
     audio: UploadFile = File(...),
     transcript: str = Form(""),
     duration_seconds: int = Form(0),
@@ -103,6 +156,11 @@ async def create_evaluation(
         raise ApiError(400, "not_wav", "Envie a gravação em formato WAV.")
     if len(transcript) > 150_000:
         raise ApiError(413, "transcript_too_long", "A transcrição excede o limite permitido.")
+
+    # com token válido a avaliação é guardada na conta; visitante (sem token) não guarda nada.
+    # Token inválido/expirado também é tratado como visitante; se o Supabase estiver fora do ar,
+    # recusa antes de gastar a avaliação (o app pode tentar de novo).
+    user = await run_in_threadpool(_user_from_request, request, settings)
 
     temp_path: Path | None = None
     try:
@@ -121,7 +179,10 @@ async def create_evaluation(
             with httpx.Client(timeout=httpx.Timeout(600.0, connect=30.0)) as client:
                 return evaluation.evaluate(settings, client, temp_path, transcript, max(0, duration_seconds))
 
-        return await run_in_threadpool(work)
+        report = await run_in_threadpool(work)
+        if user is not None:
+            await run_in_threadpool(_store_report, settings, user["id"], report)
+        return report
     finally:
         await audio.close()
         if temp_path is not None:
