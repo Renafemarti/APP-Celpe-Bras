@@ -7,6 +7,7 @@ import java.io.IOException;
 public final class AuthStore {
     private static final String PREFS = "auth";
     private static final String KEY_EMAIL = "email";
+    private static final String KEY_NAME = "name";
     private static final String KEY_ACCESS = "access_token";
     private static final String KEY_REFRESH = "refresh_token";
     private static final String KEY_EXPIRES = "expires_at";
@@ -33,17 +34,21 @@ public final class AuthStore {
         return prefs.getString(KEY_EMAIL, null);
     }
 
+    public String name() {
+        return prefs.getString(KEY_NAME, null);
+    }
+
     public String rawAccessToken() {
         return prefs.getString(KEY_ACCESS, null);
     }
-    
+
     public void signIn(SupabaseAuth.Session session) {
         PracticeHistory.get(appContext).clear();
         save(session);
     }
 
     public void signOut() {
-        prefs.edit().remove(KEY_EMAIL).remove(KEY_ACCESS).remove(KEY_REFRESH).remove(KEY_EXPIRES).apply();
+        prefs.edit().remove(KEY_EMAIL).remove(KEY_NAME).remove(KEY_ACCESS).remove(KEY_REFRESH).remove(KEY_EXPIRES).apply();
         PracticeHistory.get(appContext).clear();
     }
 
@@ -58,7 +63,7 @@ public final class AuthStore {
             try {
                 SupabaseAuth.Session renewed = new SupabaseAuth().refresh(refresh);
                 save(new SupabaseAuth.Session(renewed.accessToken, renewed.refreshToken,
-                        renewed.expiresAtSeconds, email()));
+                        renewed.expiresAtSeconds, email(), renewed.name != null ? renewed.name : name()));
                 return renewed.accessToken;
             } catch (BackendClient.SessionExpiredException e) {
                 signOut();
@@ -70,6 +75,7 @@ public final class AuthStore {
     private void save(SupabaseAuth.Session session) {
         prefs.edit()
                 .putString(KEY_EMAIL, session.email)
+                .putString(KEY_NAME, session.name)
                 .putString(KEY_ACCESS, session.accessToken)
                 .putString(KEY_REFRESH, session.refreshToken)
                 .putLong(KEY_EXPIRES, session.expiresAtSeconds)

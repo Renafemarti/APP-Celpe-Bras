@@ -90,6 +90,23 @@
     <string name="login_submit_register">Criar conta</string>
     <string name="login_have_account">Já tem uma conta?</string>
     <string name="login_sign_in">Entrar</string>
+    <string name="login_name">Nome</string>
+    <string name="login_name_hint">Como podemos te chamar?</string>
+    <string name="login_error_name">Digite seu nome (pelo menos 2 letras).</string>
+    <string name="login_title_forgot">Esqueceu a senha?</string>
+    <string name="login_subtitle_forgot">Digite o e-mail da sua conta e enviaremos um código para criar uma nova senha.</string>
+    <string name="login_submit_forgot">Enviar código</string>
+    <string name="login_title_reset">Nova senha</string>
+    <string name="login_subtitle_reset">Digite o código que enviamos para %1$s e escolha a nova senha.</string>
+    <string name="login_submit_reset">Salvar nova senha</string>
+    <string name="login_code">Código recebido por e-mail</string>
+    <string name="login_code_hint">Código</string>
+    <string name="login_new_password">Nova senha</string>
+    <string name="login_resend_code">Reenviar código</string>
+    <string name="login_remembered">Lembrou da senha?</string>
+    <string name="login_code_sent">Código enviado! Veja seu e-mail (confira também o spam).</string>
+    <string name="login_error_code">Digite o código de 6 dígitos que chegou no seu e-mail.</string>
+    <string name="login_password_changed">Senha alterada!</string>
     <string name="login_guest">Continuar sem login</string>
     <string name="login_guest_note">No modo visitante a avaliação é mostrada, mas não fica guardada.</string>
 
@@ -97,6 +114,7 @@
     <string name="home_eyebrow">CELPE-BRAS · Preparação para o exame</string>
     <string name="home_logout">Sair</string>
     <string name="result_guest_notice">Modo visitante: esta avaliação não foi guardada. Entre com uma conta para acompanhar sua evolução.</string>
+    <string name="home_greeting">Olá, %1$s!</string>
     <string name="home_title">Olá, estudante!</string>
     <string name="home_subtitle">Vamos continuar sua preparação?</string>
     <string name="home_progress">Seu progresso</string>
@@ -129,4 +147,25 @@
     <string name="feedback_empty_title">Nenhuma avaliação ainda</string>
     <string name="feedback_empty_message">Faça uma prática oral para ver aqui o seu feedback por critério.</string>
     <string name="feedback_empty_action">Começar prática oral</string>
+
+    <!-- Meu progresso -->
+    <string name="progress_title">Meu progresso</string>
+    <plurals name="progress_subtitle">
+        <item quantity="one">Resumo da sua prática avaliada</item>
+        <item quantity="other">Resumo das suas %1$d práticas avaliadas</item>
+    </plurals>
+    <string name="progress_average_label">MÉDIA DAS NOTAS</string>
+    <string name="progress_average_note">média das notas finais de todas as práticas</string>
+    <string name="progress_best">Melhor nota</string>
+    <string name="progress_last">Última nota</string>
+    <string name="progress_count">Práticas</string>
+    <string name="progress_focus_label">ONDE FOCAR</string>
+    <string name="progress_focus_text">%1$s é o seu critério mais fraco (média %2$s de 5).</string>
+    <string name="progress_criteria">Média por critério</string>
+    <string name="progress_criterion_value">%1$s / 5</string>
+    <string name="progress_improve">Pontos a melhorar</string>
+    <string name="progress_strengths">Pontos fortes</string>
+    <string name="progress_study">Sugestões de estudo</string>
+    <string name="progress_empty_title">Nenhum progresso ainda</string>
+    <string name="progress_empty_message">Faça uma prática oral para ver aqui suas notas, seus pontos fortes e o que melhorar.</string>
 </resources>
