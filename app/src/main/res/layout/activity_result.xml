@@ -193,4 +193,6 @@
             android:layout_height="wrap_content"
             android:text="@string/result_practice_again" />
     </LinearLayout>
+
+    <include layout="@layout/view_bottom_nav" />
 </LinearLayout>

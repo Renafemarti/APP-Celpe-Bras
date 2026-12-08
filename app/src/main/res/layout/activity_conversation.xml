@@ -211,4 +211,6 @@
             android:textColor="@color/primary"
             android:visibility="gone" />
     </LinearLayout>
+
+    <include layout="@layout/view_bottom_nav" />
 </LinearLayout>

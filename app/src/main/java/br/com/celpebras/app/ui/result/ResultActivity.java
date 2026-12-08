@@ -16,6 +16,7 @@ import androidx.core.content.ContextCompat;
 import br.com.celpebras.app.R;
 import br.com.celpebras.app.data.model.EvaluationReport;
 import br.com.celpebras.app.ui.SystemBars;
+import br.com.celpebras.app.ui.nav.BottomNav;
 import br.com.celpebras.app.util.Formatters;
 import java.util.List;
 
@@ -44,6 +45,10 @@ public final class ResultActivity extends AppCompatActivity {
         SystemBars.applyPadding(findViewById(R.id.root));
         findViewById(R.id.btnBack).setOnClickListener(v -> finish());
         findViewById(R.id.btnAgain).setOnClickListener(v -> finish());
+        BottomNav.setup(this, BottomNav.Tab.ORAL, tab -> {
+            if (tab == BottomNav.Tab.ORAL) finish();
+            else BottomNav.go(this, tab);
+        });
 
         bindScore(report);
         bindCriteria(report);
