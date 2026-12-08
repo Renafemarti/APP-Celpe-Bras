@@ -81,8 +81,22 @@
     <string name="login_sign_up">Criar conta</string>
     <string name="login_error_email">Digite um e-mail válido.</string>
     <string name="login_error_password">Digite sua senha.</string>
+    <string name="login_error_password_short">A senha precisa ter pelo menos %1$d caracteres.</string>
+    <string name="login_error_generic">Não foi possível entrar. Tente novamente.</string>
+    <string name="login_confirm_email">Conta criada! Enviamos um e-mail de confirmação. Confirme e depois entre.</string>
+    <string name="login_wait">Aguarde…</string>
+    <string name="login_title_register">Crie sua conta</string>
+    <string name="login_subtitle_register">Cadastre-se para guardar suas avaliações e acompanhar sua evolução</string>
+    <string name="login_submit_register">Criar conta</string>
+    <string name="login_have_account">Já tem uma conta?</string>
+    <string name="login_sign_in">Entrar</string>
+    <string name="login_guest">Continuar sem login</string>
+    <string name="login_guest_note">No modo visitante a avaliação é mostrada, mas não fica guardada.</string>
 
+    <!-- Início -->
     <string name="home_eyebrow">CELPE-BRAS · Preparação para o exame</string>
+    <string name="home_logout">Sair</string>
+    <string name="result_guest_notice">Modo visitante: esta avaliação não foi guardada. Entre com uma conta para acompanhar sua evolução.</string>
     <string name="home_title">Olá, estudante!</string>
     <string name="home_subtitle">Vamos continuar sua preparação?</string>
     <string name="home_progress">Seu progresso</string>
@@ -95,7 +109,7 @@
     <string name="home_card_feedback_title">Feedbacks</string>
     <string name="home_card_feedback_subtitle">Veja suas avaliações</string>
 
-    <!-- feedback -->
+    <!-- Feedback -->
     <string name="feedback_back_home">‹ Início</string>
     <string name="feedback_task">Prática oral · %1$s</string>
     <string name="feedback_out_of">de 5</string>

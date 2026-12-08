@@ -34,7 +34,7 @@ def get_user(settings: Settings, client: Any, token: str) -> dict[str, Any] | No
         raise ApiError(503, "database_not_configured", "O banco de dados (Supabase) não está configurado no servidor.")
     try:
         response = client.get(f"{settings.supabase_url}/auth/v1/user", headers=_headers(settings, token), timeout=TIMEOUT)
-    except Exception as exc:  # noqa: BLE001 - qualquer falha de rede vira erro claro
+    except Exception as exc:
         log.warning("falha ao validar sessão no Supabase: %s", type(exc).__name__)
         raise ApiError(502, "auth_unavailable", "Não consegui validar sua sessão agora. Tente novamente.") from exc
     if response.status_code in (401, 403):
@@ -78,7 +78,7 @@ def list_evaluations(settings: Settings, client: Any, user_id: str, limit: int =
             },
             timeout=TIMEOUT,
         )
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         log.warning("falha ao ler histórico no Supabase: %s", type(exc).__name__)
         raise ApiError(502, "database_unavailable", "Não consegui ler seu histórico agora.") from exc
     if response.status_code != 200:

@@ -19,4 +19,13 @@ public final class AppConfig {
     public static String appKey() {
         return BuildConfig.APP_KEY;
     }
+
+    public static String supabaseUrl() {
+        String url = BuildConfig.SUPABASE_URL.trim();
+        return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
+    }
+
+    public static String supabaseAnonKey() {
+        return BuildConfig.SUPABASE_ANON_KEY.trim();
+    }
 }

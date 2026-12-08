@@ -9,6 +9,8 @@ if (localFile.exists()) {
 }
 def apiBaseUrl = localProps.getProperty('api.base.url', 'http://10.0.2.2:8000').trim()
 def appKey = localProps.getProperty('app.key', '').trim()
+def supabaseUrl = localProps.getProperty('supabase.url', '').trim()
+def supabaseAnonKey = localProps.getProperty('supabase.anon.key', '').trim()
 
 android {
     namespace 'br.com.celpebras.app'
@@ -23,6 +25,8 @@ android {
 
         buildConfigField 'String', 'API_BASE_URL', "\"${apiBaseUrl}\""
         buildConfigField 'String', 'APP_KEY', "\"${appKey}\""
+        buildConfigField 'String', 'SUPABASE_URL', "\"${supabaseUrl}\""
+        buildConfigField 'String', 'SUPABASE_ANON_KEY', "\"${supabaseAnonKey}\""
     }
 
     buildFeatures {

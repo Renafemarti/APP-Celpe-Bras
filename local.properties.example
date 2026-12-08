@@ -1,3 +1,7 @@
 # emulador: http://10.0.2.2:8000 | celular: http://IP_DO_PC:8000 | hospedado: https://SEU-SERVICO.onrender.com
 api.base.url=http://10.0.2.2:8000
 app.key=
+
+#Supabase: Project Settings > API. Use a URL do projeto e a chave "anon" (pública).
+supabase.url=https://SEU-PROJETO.supabase.co
+supabase.anon.key=
