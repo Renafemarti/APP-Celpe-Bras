@@ -27,6 +27,7 @@ class Settings:
     live_voice: str
     live_transport: str
     live_silence_ms: int
+    live_input_langs: tuple[str, ...]
     goal_minutes: int
     token_ttl_minutes: int
     max_audio_bytes: int
@@ -57,6 +58,7 @@ def get_settings() -> Settings:
         live_voice=os.getenv("GEMINI_LIVE_VOICE", "Kore").strip(),
         live_transport=transport,
         live_silence_ms=_int("LIVE_VAD_SILENCE_MS", 2000),
+        live_input_langs=_csv("LIVE_INPUT_LANGS", "pt-BR"),
         goal_minutes=_int("SESSION_GOAL_MINUTES", 20),
         token_ttl_minutes=_int("TOKEN_TTL_MINUTES", 40),
         max_audio_bytes=_int("MAX_AUDIO_MB", 120) * 1024 * 1024,

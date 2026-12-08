@@ -25,8 +25,6 @@ import java.util.concurrent.TimeUnit;
 
 public final class ConversationSession {
 
-
-
     public enum Phase {
         IDLE, PREPARING, CONNECTING, LIVE, RECONNECTING, FINISHING, EVALUATING, EVAL_FAILED, ERROR
     }
@@ -34,9 +32,11 @@ public final class ConversationSession {
     // Etapas da conversa oral:
     // 1. Apresentação pessoal (aproximadamente 5 minutos).
     // 2. Conversa sobre os elementos provocadores.
-    public enum ConversationStage{
+    public enum ConversationStage {
         INTRODUCTION,
-        PROVOCATIVE_ELEMENTS
+        ELEMENT_1,
+        ELEMENT_2,
+        ELEMENT_3
     }
 
     private volatile ConversationStage conversationStage =  //Etapa atual da conversa, iniciada pela apresentação pessoal.
@@ -50,9 +50,10 @@ public final class ConversationSession {
     }
 
     private static final long LAST_TRANSCRIPT_WAIT_MS = 1200;
-    private static final long INTRODUCTION_DURATION_MS = 5 * 60 * 1000; // apresentação pessoal
-    private static final long PROVOCATIVE_DURATION_MS = 15 * 60 * 1000; // avaliação
-    // tempo elementos provocadores
+
+    private static final long STAGE_DURATION_MS = 5 * 60 * 1000;
+
+    private static final int TOTAL_STAGES = 4;
 
     private final Context context;
     private final Callback callback;
@@ -82,81 +83,195 @@ public final class ConversationSession {
     private ScheduledFuture<?>stageCheckTask;
 
     //Verificar se o tempo destinado à apresentação pessoal terminou.
-    private boolean introductionTimeFinished(){
-        return conversationStage == ConversationStage.INTRODUCTION
-                && (SystemClock.elapsedRealtime() - stageStartedAt)//CALCULA QUANTO TEMPO PASSOU DESDE O INÍCIO DA ETAPA ATUAL
-                >= INTRODUCTION_DURATION_MS;
-
-
-
-       /* void handleEvent(LiveEvent event){
-            // verificar se chegou o momento de iniciar a próxima etapa00
-            if (introductionTimeFinished()) {
-                startProvocativeElements();
-            }
-        }*/
-    }
-    //verificação da segunda etapa
-    private boolean provocativeTimeFinished(){
-        return conversationStage == ConversationStage.PROVOCATIVE_ELEMENTS
-                && (SystemClock.elapsedRealtime() - stageStartedAt)
-                >= PROVOCATIVE_DURATION_MS;
+    // Verifica se o tempo da etapa atual terminou.
+    private boolean stageTimeFinished() {
+        return stageStartedAt > 0
+                && SystemClock.elapsedRealtime() - stageStartedAt
+                >= STAGE_DURATION_MS;
     }
 
-    private void startProvocativeElements() {
-        // evitar executar a transição mais de uma vez.
+    // Avança para a próxima etapa da prova oral.
+    private void advanceConversationStage() {
 
-        if(conversationStage != ConversationStage.INTRODUCTION){
+        if (phase != Phase.LIVE && phase != Phase.RECONNECTING) {
             return;
         }
-        conversationStage = ConversationStage.PROVOCATIVE_ELEMENTS;
+
+        switch (conversationStage) {
+
+            case INTRODUCTION:
+                conversationStage = ConversationStage.ELEMENT_1;
+                break;
+
+            case ELEMENT_1:
+                conversationStage = ConversationStage.ELEMENT_2;
+                break;
+
+            case ELEMENT_2:
+                conversationStage = ConversationStage.ELEMENT_3;
+                break;
+
+            case ELEMENT_3:
+                doFinish(null);
+                return;
+        }
 
         stageStartedAt = SystemClock.elapsedRealtime();
 
-        //solicita ao examinador que encerre a apresentação e inicie
-        //a conversa sobre os elementos provocadores.
+        String instruction = buildProvocativeElement(conversationStage);
 
-        // Envia a instrução somente se a conexão estiver ativa.
+        sendStageInstruction(instruction);
+    }
+
+
+    // Monta o conteúdo dos elementos provocadores.
+    private String buildProvocativeElement(ConversationStage stage) {
+
+        switch (stage) {
+
+            case ELEMENT_1:
+                return "O primeiro elemento provocador tem como tema: "
+                        + "EDUCAÇÃO E TECNOLOGIA.\n\n"
+                        + "Apresente oralmente o seguinte texto ao candidato:\n\n"
+                        + "\"A tecnologia está transformando a educação. "
+                        + "Atualmente, estudantes podem utilizar plataformas digitais, "
+                        + "videoaulas e ferramentas de inteligência artificial para "
+                        + "aprender e pesquisar. Apesar dessas vantagens, nem todos "
+                        + "possuem acesso à internet ou aos equipamentos necessários. "
+                        + "Isso levanta discussões sobre a qualidade do ensino e "
+                        + "a desigualdade no acesso à educação.\"\n\n"
+                        + "Depois de apresentar o texto, faça perguntas como:\n"
+                        + "1. Você acredita que a tecnologia melhora a educação? Por quê?\n"
+                        + "2. Quais são os principais problemas do ensino a distância?\n"
+                        + "3. A inteligência artificial pode substituir os professores?\n\n"
+                        + "Faça uma pergunta por vez. Aguarde a resposta do candidato, "
+                        + "comente brevemente e aprofunde a discussão com novas perguntas. "
+                        + "Estimule opiniões, exemplos e justificativas.";
+
+            case ELEMENT_2:
+                return "O segundo elemento provocador tem como tema: "
+                        + "MEIO AMBIENTE E SUSTENTABILIDADE.\n\n"
+                        + "Apresente oralmente o seguinte texto ao candidato:\n\n"
+                        + "\"O crescimento das cidades e o aumento do consumo "
+                        + "trazem diversos desafios ambientais. O descarte incorreto "
+                        + "de resíduos, o desmatamento e a poluição afetam a qualidade "
+                        + "de vida da população. Algumas cidades têm investido em "
+                        + "reciclagem, transporte público e áreas verdes, mas essas "
+                        + "medidas dependem também da participação dos cidadãos.\"\n\n"
+                        + "Depois de apresentar o texto, faça perguntas como:\n"
+                        + "1. Quais problemas ambientais você percebe na sua cidade?\n"
+                        + "2. De quem é a responsabilidade de preservar o meio ambiente?\n"
+                        + "3. Que atitudes poderiam tornar as cidades mais sustentáveis?\n\n"
+                        + "Faça uma pergunta por vez. Aguarde a resposta do candidato, "
+                        + "comente brevemente e aprofunde a discussão com novas perguntas. "
+                        + "Peça exemplos e estimule a argumentação.";
+
+            case ELEMENT_3:
+                return "O terceiro elemento provocador tem como tema: "
+                        + "SOCIEDADE, CULTURA E COMPORTAMENTO.\n\n"
+                        + "Apresente oralmente o seguinte texto ao candidato:\n\n"
+                        + "\"As redes sociais mudaram a maneira como as pessoas "
+                        + "se comunicam e compartilham informações. Por um lado, "
+                        + "elas aproximam pessoas e facilitam o acesso às notícias. "
+                        + "Por outro, podem contribuir para a divulgação de notícias "
+                        + "falsas, comparações sociais e conflitos. Por isso, "
+                        + "é importante refletir sobre como utilizamos essas ferramentas "
+                        + "no cotidiano.\"\n\n"
+                        + "Depois de apresentar o texto, faça perguntas como:\n"
+                        + "1. As redes sociais aproximam ou afastam as pessoas?\n"
+                        + "2. Como podemos identificar notícias falsas na internet?\n"
+                        + "3. Você acredita que as redes sociais influenciam "
+                        + "o comportamento das pessoas?\n\n"
+                        + "Faça uma pergunta por vez. Aguarde a resposta do candidato, "
+                        + "comente brevemente e aprofunde a discussão com novas perguntas. "
+                        + "Estimule diferentes perspectivas e peça justificativas.";
+
+            default:
+                return "";
+        }
+    }
+
+
+    // Retorna o material apresentado ao candidato na etapa atual.
+    public String getStageMaterialText() {
+
+        switch (conversationStage) {
+
+            case ELEMENT_1:
+                return "A tecnologia está transformando a educação.\n\n"
+                        + "Atualmente, estudantes podem utilizar plataformas "
+                        + "digitais, videoaulas e ferramentas de inteligência "
+                        + "artificial para aprender e pesquisar. Apesar dessas "
+                        + "vantagens, nem todos possuem acesso à internet ou "
+                        + "aos equipamentos necessários. Isso levanta discussões "
+                        + "sobre a qualidade do ensino e a desigualdade no "
+                        + "acesso à educação.";
+
+            case ELEMENT_2:
+                return "O crescimento das cidades e o aumento do consumo.\n\n"
+                        + "O crescimento das cidades e o aumento do consumo "
+                        + "trazem diversos desafios ambientais. O descarte "
+                        + "incorreto de resíduos, o desmatamento e a poluição "
+                        + "afetam a qualidade de vida da população. Algumas "
+                        + "cidades têm investido em reciclagem, transporte "
+                        + "público e áreas verdes, mas essas medidas dependem "
+                        + "também da participação dos cidadãos.";
+
+            case ELEMENT_3:
+                return "As relações sociais na era digital.\n\n"
+                        + "As redes sociais mudaram a maneira como as pessoas "
+                        + "se comunicam e compartilham informações. Por um lado, "
+                        + "elas aproximam pessoas e facilitam o acesso às notícias. "
+                        + "Por outro, podem contribuir para a divulgação de notícias "
+                        + "falsas, comparações sociais e conflitos. Por isso, "
+                        + "é importante refletir sobre como utilizamos essas "
+                        + "ferramentas no cotidiano.";
+
+            default:
+                return "";
+        }
+    }
+
+
+    // Envia as instruções para o agente de IA.
+    private void sendStageInstruction(String instruction) {
+
         if (socket != null && socket.isReady()) {
-            socket.sendText(
-                    "A apresentação pessoal terminou. Avise o candidato "
-                            + "que esta etapa foi concluída e inicie a conversa "
-                            + "sobre os elementos provocadores."
-            );
+            socket.sendText(instruction);
         }
     }
 
-    //verificar se a apresentação pessoal acabou
-    private void checkConversationStage(){
-        if(phase != Phase.LIVE && phase != Phase.RECONNECTING){
+
+    // Verifica periodicamente o tempo da etapa atual.
+    private void checkConversationStage() {
+
+        if (phase != Phase.LIVE && phase != Phase.RECONNECTING) {
             return;
         }
-        //Verificar o termino da apresentação pessoal.
-        if(introductionTimeFinished()){
-            startProvocativeElements();
-            return;
-        }
-        //verificar o termino dos elementos provocadores
-        if(provocativeTimeFinished()){
-            doFinish(null);
+
+        if (stageTimeFinished()) {
+            advanceConversationStage();
         }
     }
 
-    //iniciar a verificação periodica do tempo da apresentação pessoal.
-    private void startStageChecker(){
 
-        if(stageCheckTask !=null && !stageCheckTask.isDone()){
+    // Inicia a verificação periódica do tempo da conversa.
+    private void startStageChecker() {
+
+        if (stageCheckTask != null && !stageCheckTask.isDone()) {
             return;
         }
+
         stageCheckTask = stageScheduler.scheduleWithFixedDelay(
-                () -> control.execute(this:: checkConversationStage),
+                () -> control.execute(this::checkConversationStage),
                 1,
                 1,
                 TimeUnit.SECONDS
         );
     }
 
-    private synchronized int nextSessionId(){
+
+    private synchronized int nextSessionId() {
         return ++sessionId;
     }
     private volatile boolean paused = false;
@@ -184,14 +299,16 @@ public final class ConversationSession {
     }
 
 
+    // Cancela a verificação periódica do tempo da conversa.
+    private void stopStageChecker() {
 
-    //cancela a verificação periodicar do tempo de conversa.
-    private void stopStageChecker(){
-        if(stageCheckTask != null){
+        if (stageCheckTask != null) {
             stageCheckTask.cancel(false);
             stageCheckTask = null;
         }
     }
+
+
     public ConversationSession(Context context, Callback callback) {
         this.context = context.getApplicationContext();
         this.callback = callback;
@@ -199,6 +316,73 @@ public final class ConversationSession {
 
     public Phase getPhase() {
         return phase;
+    }
+
+    // Retorna a etapa atual da conversa.
+    public ConversationStage getCurrentStage() {
+        return conversationStage;
+    }
+
+    // Retorna o nome da etapa atual.
+    public String getStageLabel() {
+        switch (conversationStage) {
+            case INTRODUCTION:
+                return "Apresentação pessoal";
+
+            case ELEMENT_1:
+                return "Elemento provocador 1";
+
+            case ELEMENT_2:
+                return "Elemento provocador 2";
+
+            case ELEMENT_3:
+                return "Elemento provocador 3";
+
+            default:
+                return "Aguardando início";
+        }
+    }
+
+    // Retorna o tema da etapa atual.
+    public String getStageTopic() {
+        switch (conversationStage) {
+            case INTRODUCTION:
+                return "Apresentação pessoal";
+
+            case ELEMENT_1:
+                return "Educação e tecnologia";
+
+            case ELEMENT_2:
+                return "Meio ambiente e sustentabilidade";
+
+            case ELEMENT_3:
+                return "Sociedade, cultura e comportamento";
+
+            default:
+                return "";
+        }
+    }
+
+    // Retorna quantos segundos já passaram na etapa.
+    public long getStageElapsedSeconds() {
+        if (stageStartedAt <= 0
+                || (phase != Phase.LIVE && phase != Phase.RECONNECTING)) {
+            return 0;
+        }
+
+        return (SystemClock.elapsedRealtime() - stageStartedAt) / 1000;
+    }
+
+    // Retorna quantos segundos faltam para terminar a etapa.
+    public long getStageRemainingSeconds() {
+        return Math.max(0, (STAGE_DURATION_MS / 1000) - getStageElapsedSeconds());
+    }
+
+    // Retorna quantos segundos faltam para terminar a prova.
+    public long getTotalRemainingSeconds() {
+        long totalSeconds = getGoalMinutes() * 60L;
+
+        return Math.max(0, totalSeconds - getElapsedSeconds());
     }
 
     public void start() {
@@ -362,9 +546,16 @@ public final class ConversationSession {
         liveStartedAt = SystemClock.elapsedRealtime(); // o início da sessão
         stageStartedAt = SystemClock.elapsedRealtime(); // o início da etapa atual
         setPhase(Phase.LIVE, null);
-         // iniciar a contagem para a transição automática das etapas
-         startStageChecker();
-        socket.sendText(config.kickoffText);
+        // iniciar a contagem para a transição automática das etapas
+        startStageChecker();
+        socket.sendText(
+                config.kickoffText
+                        + "\n\nA prova oral possui quatro etapas de cinco minutos. "
+                        + "Neste momento, conduza somente a apresentação pessoal. "
+                        + "Faça perguntas sobre o nome, a origem, os estudos, "
+                        + "a rotina, os interesses e as experiências do candidato. "
+                        + "Não apresente ainda os elementos provocadores."
+        );
     }
 
     private void handleEvent(LiveEvent event) {
@@ -378,6 +569,7 @@ public final class ConversationSession {
                 if (pl != null) pl.flush();
                 break;
             case INPUT_TEXT:
+                if (!TranscriptFilter.isLatinText(event.text)) break;
                 transcript.addUserFragment(event.text);
                 publishTranscript();
                 break;
@@ -400,7 +592,6 @@ public final class ConversationSession {
     private void handleLiveFailure(int sid, String message) {
         if (sid != sessionId) return;
         Phase current = phase;
-        // a conexão caiu, mas já há conversa suficiente: avalia em vez de descartar
         if ((current == Phase.LIVE || current == Phase.RECONNECTING) && recordedSecondsNow() >= AppConfig.MIN_EVALUATION_SECONDS) {
             doFinish(message + " Vamos avaliar o que foi gravado.");
         } else if (current != Phase.IDLE && current != Phase.ERROR) {

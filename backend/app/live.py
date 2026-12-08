@@ -31,6 +31,10 @@ def build_setup(settings: Settings) -> dict[str, Any]:
         "sessionResumption": {},
         "contextWindowCompression": {"slidingWindow": {}},
     }
+    if settings.live_input_langs:
+        #evitar ficar trocando os idiomas na hora da transcrição
+        setup["inputAudioTranscription"] = {"languageCodes": list(settings.live_input_langs)}
+
     if settings.live_silence_ms > 0:
         setup["realtimeInputConfig"] = {
             "automaticActivityDetection": {
@@ -55,7 +59,6 @@ def mint_ephemeral_token(settings: Settings, client: httpx.Client) -> str:
         "expireTime": _iso(now + timedelta(minutes=settings.token_ttl_minutes)),
         "newSessionExpireTime": _iso(now + timedelta(minutes=2)),
     }
-    # a documentação mostra dois formatos de corpo; tenta um e, se der 400, o outro
     attempts = [("corpo simples", flat), ("corpo com envelope authToken", {"authToken": flat})]
     headers = {"x-goog-api-key": settings.gemini_api_key, "Content-Type": "application/json"}
     failures: list[str] = []
