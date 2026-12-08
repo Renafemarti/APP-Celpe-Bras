@@ -15,7 +15,6 @@ import br.com.celpebras.app.data.AuthStore;
 import br.com.celpebras.app.ui.SystemBars;
 import br.com.celpebras.app.ui.home.HomeActivity;
 
-/** Tela de entrada do app. Quem já entrou segue direto para a tela inicial. */
 public final class LoginActivity extends AppCompatActivity {
     private EditText etEmail;
     private EditText etPassword;
