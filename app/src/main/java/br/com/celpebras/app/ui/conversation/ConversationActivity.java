@@ -38,6 +38,7 @@ public final class ConversationActivity extends AppCompatActivity {
 
     private static final String EXTRA_GUEST = "guest";
 
+    /** Abre a conversa no modo visitante: a avaliação é mostrada no final, mas não é guardada. */
     public static Intent guestIntent(Context context) {
         return new Intent(context, ConversationActivity.class).putExtra(EXTRA_GUEST, true);
     }
@@ -142,6 +143,7 @@ public final class ConversationActivity extends AppCompatActivity {
         super.onStop();
         handler.removeCallbacks(ticker);
         if (isChangingConfigurations()) return;
+        // sem serviço em primeiro plano, o Android corta o microfone em segundo plano
         Phase phase = viewModel.getPhase();
         if (phase == Phase.LIVE || phase == Phase.RECONNECTING) {
             Toast.makeText(this, R.string.status_left_app, Toast.LENGTH_LONG).show();
@@ -188,6 +190,7 @@ public final class ConversationActivity extends AppCompatActivity {
         requestExit(this::finish);
     }
 
+    /** Encerra a conversa (pedindo confirmação se houver uma em andamento) e então executa {@code afterExit}. */
     private void requestExit(Runnable afterExit) {
         Phase phase = viewModel.getPhase();
         if (phase == Phase.LIVE || phase == Phase.RECONNECTING || phase == Phase.EVALUATING

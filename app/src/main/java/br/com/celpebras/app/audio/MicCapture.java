@@ -87,7 +87,7 @@ public final class MicCapture {
                     break;
                 }
                 if (read == 0) continue;
-                if (muted) { //mutado não grava nem envia nada
+                if (muted) { // mutado: não grava nem envia nada, mas continua lendo para não encher o buffer
                     level = 0f;
                     continue;
                 }

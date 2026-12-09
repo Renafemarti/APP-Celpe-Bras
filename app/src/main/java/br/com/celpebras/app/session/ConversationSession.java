@@ -132,7 +132,7 @@ public final class ConversationSession {
 
     //verificar se a apresentação pessoal acabou
     private void checkConversationStage(){
-        if (paused) return;
+        if (paused) return; // pausado: o tempo das etapas não anda
         if(phase != Phase.LIVE && phase != Phase.RECONNECTING){
             return;
         }
@@ -231,12 +231,14 @@ public final class ConversationSession {
         return paused;
     }
 
+    /** Muta/desmuta o microfone: enquanto mutado, nada é gravado nem enviado ao agente. */
     public void setMuted(boolean value) {
         muted = value;
         MicCapture m = mic;
         if (m != null) m.setMuted(value || paused);
     }
 
+    /** Pausa a conversa: microfone parado, fala do agente descartada e relógios congelados. */
     public void pause() {
         if (phase != Phase.LIVE || paused) return;
         pausedAt = SystemClock.elapsedRealtime();
@@ -250,7 +252,7 @@ public final class ConversationSession {
     public void resume() {
         if (!paused) return;
         long delta = SystemClock.elapsedRealtime() - pausedAt;
-        liveStartedAt += delta;
+        liveStartedAt += delta;   // o tempo parado não conta
         stageStartedAt += delta;
         paused = false;
         MicCapture m = mic;
@@ -382,7 +384,7 @@ public final class ConversationSession {
     private void handleEvent(LiveEvent event) {
         switch (event.type) {
             case AUDIO:
-                if (paused) break;
+                if (paused) break; // pausado: a fala do agente é descartada
                 SpeakerPlayer p = player;
                 if (p != null) p.play(event.audio);
                 break;

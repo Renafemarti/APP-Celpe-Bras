@@ -185,7 +185,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="6dp"
                 android:layout_weight="1"
-                android:text="@string/btn_mute"
+                android:text="@string/ctl_mute"
                 android:textAllCaps="false" />
 
             <com.google.android.material.button.MaterialButton
@@ -195,7 +195,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
                 android:layout_weight="1"
-                android:text="@string/btn_pause"
+                android:text="@string/ctl_pause"
                 android:textAllCaps="false" />
         </LinearLayout>
 
