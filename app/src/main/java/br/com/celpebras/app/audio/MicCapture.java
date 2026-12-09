@@ -32,6 +32,7 @@ public final class MicCapture {
     private Thread thread;
     private volatile boolean running;
     private volatile float level;
+    private volatile boolean muted;
     private volatile long bytesWritten;
 
     public MicCapture(Listener listener) {
@@ -86,6 +87,10 @@ public final class MicCapture {
                     break;
                 }
                 if (read == 0) continue;
+                if (muted) { //mutado não grava nem envia nada
+                    level = 0f;
+                    continue;
+                }
                 out.write(buffer, 0, read);
                 bytesWritten += read;
                 level = MicCaptureLevel.of(buffer, 0, read);
@@ -128,6 +133,15 @@ public final class MicCapture {
         record = null;
         thread = null;
         level = 0f;
+    }
+
+    public void setMuted(boolean muted) {
+        this.muted = muted;
+        if (muted) level = 0f;
+    }
+
+    public boolean isMuted() {
+        return muted;
     }
 
     public float getLevel() {

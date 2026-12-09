@@ -9,9 +9,13 @@
     <string name="timer_format">%1$s · meta: %2$d min de conversa</string>
     <string name="timer_goal_reached">%1$s · meta de %2$d min atingida</string>
     <string name="label_agent">AGENTE DE IA</string>
-    <string name="label_user">SUA RESPOSTA</string>
     <string name="agent_placeholder">Olá! Sobre o que vamos conversar hoje?</string>
-    <string name="user_placeholder">Sua resposta aparecerá aqui enquanto você fala…</string>
+    <string name="ctl_mute">Mutar microfone</string>
+    <string name="ctl_unmute">Ativar microfone</string>
+    <string name="ctl_pause">Pausar conversa</string>
+    <string name="ctl_resume">Retomar conversa</string>
+    <string name="status_paused">Conversa pausada. O tempo está parado.</string>
+    <string name="status_muted">Microfone mutado. O agente não está te ouvindo.</string>
     <string name="back">Voltar</string>
 
     <string name="btn_start">Começar a falar</string>

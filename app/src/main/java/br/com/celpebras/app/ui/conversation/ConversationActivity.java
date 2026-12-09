@@ -49,7 +49,6 @@ public final class ConversationActivity extends AppCompatActivity {
     private OrbView orb;
     private TextView tvTimer;
     private TextView tvAgent;
-    private TextView tvUser;
     private TextView tvStatus;
     private TextView tvAgentName;
     private TextView tvAgentTagline;
@@ -58,6 +57,9 @@ public final class ConversationActivity extends AppCompatActivity {
     private ScrollView scroll;
     private MaterialButton btnMain;
     private MaterialButton btnDiscard;
+    private MaterialButton btnMute;
+    private MaterialButton btnPause;
+    private View controls;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable ticker = new Runnable() {
@@ -77,19 +79,22 @@ public final class ConversationActivity extends AppCompatActivity {
         setContentView(R.layout.activity_conversation);
         SystemBars.applyPadding(findViewById(R.id.root));
         View bottomNav = findViewById(R.id.bottomNav);
-        if (guest && bottomNav != null) bottomNav.setVisibility(View.GONE);
+        if (guest && bottomNav != null) bottomNav.setVisibility(View.GONE); // visitante não tem Início nem Feedback
+
         orb = findViewById(R.id.orb);
         tvTimer = findViewById(R.id.tvTimer);
         tvAgent = findViewById(R.id.tvAgent);
-        tvUser = findViewById(R.id.tvUser);
         tvStatus = findViewById(R.id.tvStatus);
-        tvAgentName = findViewById(R.id.tvAgentName);
+        tvAgentName = findViewById(R.id.tvAgentName); // não existe no layout horizontal
         tvAgentTagline = findViewById(R.id.tvAgentTagline);
         landscape = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
         progress = findViewById(R.id.progress);
         scroll = findViewById(R.id.scroll);
         btnMain = findViewById(R.id.btnMain);
         btnDiscard = findViewById(R.id.btnDiscard);
+        btnMute = findViewById(R.id.btnMute);
+        btnPause = findViewById(R.id.btnPause);
+        controls = findViewById(R.id.controls);
 
         viewModel = new ViewModelProvider(this).get(ConversationViewModel.class);
 
@@ -103,6 +108,8 @@ public final class ConversationActivity extends AppCompatActivity {
 
         btnMain.setOnClickListener(v -> onMainClicked());
         btnDiscard.setOnClickListener(v -> viewModel.abort());
+        btnMute.setOnClickListener(v -> viewModel.toggleMute());
+        btnPause.setOnClickListener(v -> viewModel.togglePause());
         findViewById(R.id.btnBack).setOnClickListener(v -> onBackRequested());
         BottomNav.setup(this, BottomNav.Tab.ORAL, tab -> {
             if (tab != BottomNav.Tab.ORAL) requestExit(() -> BottomNav.go(this, tab));
@@ -118,7 +125,7 @@ public final class ConversationActivity extends AppCompatActivity {
         viewModel.getReport().observe(this, json -> {
             if (json != null) {
                 viewModel.consumeReport();
-                if (!guest) PracticeHistory.get(this).add(json);
+                if (!guest) PracticeHistory.get(this).add(json); // visitante: avaliação descartada
                 startActivity(ResultActivity.intent(this, json, guest));
             }
         });
@@ -215,11 +222,7 @@ public final class ConversationActivity extends AppCompatActivity {
         boolean noAgent = state.agentText == null || state.agentText.isEmpty();
         tvAgent.setText(noAgent ? getString(R.string.agent_placeholder) : state.agentText);
 
-        boolean noUser = state.userText == null || state.userText.isEmpty();
-        tvUser.setText(noUser ? getString(R.string.user_placeholder) : state.userText);
-        tvUser.setTextColor(ContextCompat.getColor(this, noUser ? R.color.text_secondary : R.color.navy));
-
-        if (state.phase == Phase.LIVE && (!noUser || !noAgent)) {
+        if (state.phase == Phase.LIVE && !noAgent) {
             scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
         }
     }
@@ -288,6 +291,16 @@ public final class ConversationActivity extends AppCompatActivity {
                 buttonText = R.string.btn_start;
                 break;
         }
+
+        boolean live = state.phase == Phase.LIVE || state.phase == Phase.RECONNECTING;
+        boolean paused = live && viewModel.isPaused();
+        boolean muted = live && viewModel.isMuted();
+        controls.setVisibility(live ? View.VISIBLE : View.GONE);
+        btnMute.setText(muted ? R.string.ctl_unmute : R.string.ctl_mute);
+        btnPause.setText(paused ? R.string.ctl_resume : R.string.ctl_pause);
+        btnMute.setEnabled(!paused);
+        if (paused) statusRes = R.string.status_paused;
+        else if (muted) statusRes = R.string.status_muted;
 
         String text = statusRes != 0 ? getString(statusRes) : "";
         if (state.message != null && !state.message.isEmpty()) {

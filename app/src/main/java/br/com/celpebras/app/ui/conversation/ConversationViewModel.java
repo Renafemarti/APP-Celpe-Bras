@@ -99,6 +99,24 @@ public final class ConversationViewModel extends AndroidViewModel {
         session.retryEvaluation();
     }
 
+    public boolean isMuted() {
+        return session.isMuted();
+    }
+
+    public boolean isPaused() {
+        return session.isPaused();
+    }
+
+    public void toggleMute() {
+        session.setMuted(!session.isMuted());
+        state.postValue(state.getValue()); // redesenha os botões
+    }
+
+    public void togglePause() {
+        if (session.isPaused()) session.resume(); else session.pause();
+        state.postValue(state.getValue());
+    }
+
     public long getElapsedSeconds() {
         return session.getElapsedSeconds();
     }

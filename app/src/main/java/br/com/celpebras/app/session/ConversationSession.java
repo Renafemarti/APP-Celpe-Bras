@@ -66,6 +66,9 @@ public final class ConversationSession {
     private volatile long liveStartedAt;
     private volatile long stageStartedAt; //guarda o horário que etapa atual começou
     private volatile long frozenSeconds;
+    private volatile boolean muted;
+    private volatile boolean paused;
+    private volatile long pausedAt; // horário em que a pausa começou
 
     private TranscriptBuffer transcript = new TranscriptBuffer();
     private SessionConfig config;
@@ -129,6 +132,7 @@ public final class ConversationSession {
 
     //verificar se a apresentação pessoal acabou
     private void checkConversationStage(){
+        if (paused) return;
         if(phase != Phase.LIVE && phase != Phase.RECONNECTING){
             return;
         }
@@ -219,7 +223,44 @@ public final class ConversationSession {
         evaluator.shutdown();
     }
 
+    public boolean isMuted() {
+        return muted;
+    }
+
+    public boolean isPaused() {
+        return paused;
+    }
+
+    public void setMuted(boolean value) {
+        muted = value;
+        MicCapture m = mic;
+        if (m != null) m.setMuted(value || paused);
+    }
+
+    public void pause() {
+        if (phase != Phase.LIVE || paused) return;
+        pausedAt = SystemClock.elapsedRealtime();
+        paused = true;
+        MicCapture m = mic;
+        if (m != null) m.setMuted(true);
+        SpeakerPlayer p = player;
+        if (p != null) p.flush();
+    }
+
+    public void resume() {
+        if (!paused) return;
+        long delta = SystemClock.elapsedRealtime() - pausedAt;
+        liveStartedAt += delta;
+        stageStartedAt += delta;
+        paused = false;
+        MicCapture m = mic;
+        if (m != null) m.setMuted(muted);
+    }
+
     public long getElapsedSeconds() {
+        if (paused && (phase == Phase.LIVE || phase == Phase.RECONNECTING)) {
+            return (pausedAt - liveStartedAt) / 1000;
+        }
         if (phase == Phase.LIVE || phase == Phase.RECONNECTING) {
             return (SystemClock.elapsedRealtime() - liveStartedAt) / 1000;
         }
@@ -319,6 +360,7 @@ public final class ConversationSession {
                     control.execute(() -> handleLiveFailure(sid, message));
                 }
             });
+            mic.setMuted(muted || paused);
             mic.start(pcmFile);
         } catch (SecurityException e) {
             teardownLive();
@@ -340,6 +382,7 @@ public final class ConversationSession {
     private void handleEvent(LiveEvent event) {
         switch (event.type) {
             case AUDIO:
+                if (paused) break;
                 SpeakerPlayer p = player;
                 if (p != null) p.play(event.audio);
                 break;
@@ -448,6 +491,8 @@ public final class ConversationSession {
     }
 
     private void teardownLive() {
+        muted = false;
+        paused = false;
         stopStageChecker(); // verificar o tempo a cada segundo cancela a verificação para evitar tarefas desnecesaria
         if (socket != null) socket.close();
         if (mic != null) mic.stop();
