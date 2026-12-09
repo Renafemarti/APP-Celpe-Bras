@@ -2,6 +2,7 @@ package br.com.celpebras.app.ui.progress;
 
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
@@ -16,15 +17,13 @@ import br.com.celpebras.app.data.model.EvaluationReport;
 import br.com.celpebras.app.ui.SystemBars;
 import br.com.celpebras.app.ui.login.AuthGuard;
 import br.com.celpebras.app.ui.nav.BottomNav;
+import br.com.celpebras.app.ui.result.ResultActivity;
 import br.com.celpebras.app.util.Formatters;
-import br.com.celpebras.app.util.ProgressStats;
+import br.com.celpebras.app.util.ScoreAverages;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * "Meu progresso": média das notas, média por critério, onde focar e os pontos a melhorar,
- * pontos fortes e sugestões de estudo reunidos das práticas avaliadas. Sem gráficos.
- */
+
 public final class ProgressActivity extends AppCompatActivity {
     private View contentGroup;
     private View emptyGroup;
@@ -42,9 +41,7 @@ public final class ProgressActivity extends AppCompatActivity {
 
         findViewById(R.id.btnHome).setOnClickListener(v -> finish());
         findViewById(R.id.btnEmptyHome).setOnClickListener(v -> finish());
-        View.OnClickListener practice = v -> BottomNav.go(this, BottomNav.Tab.ORAL);
-        findViewById(R.id.btnPractice).setOnClickListener(practice);
-        findViewById(R.id.btnEmptyAction).setOnClickListener(practice);
+        findViewById(R.id.btnEmptyAction).setOnClickListener(v -> BottomNav.go(this, BottomNav.Tab.ORAL));
     }
 
     @Override
@@ -56,46 +53,31 @@ public final class ProgressActivity extends AppCompatActivity {
     }
 
     private void bind() {
-        List<EvaluationReport> reports = new ArrayList<>();
-        for (PracticeHistory.Entry entry : PracticeHistory.get(this).all()) reports.add(entry.report);
-        boolean empty = reports.isEmpty();
+        List<PracticeHistory.Entry> history = PracticeHistory.get(this).all();
+        boolean empty = history.isEmpty();
         emptyGroup.setVisibility(empty ? View.VISIBLE : View.GONE);
         contentGroup.setVisibility(empty ? View.GONE : View.VISIBLE);
         if (empty) return;
 
-        ProgressStats stats = ProgressStats.from(reports);
+        List<EvaluationReport> reports = new ArrayList<>();
+        for (PracticeHistory.Entry entry : history) reports.add(entry.report);
 
         ((TextView) findViewById(R.id.tvSubtitle)).setText(
-                getResources().getQuantityString(R.plurals.progress_subtitle, stats.count, stats.count));
-        ((TextView) findViewById(R.id.tvAverage)).setText(Formatters.score(stats.average, "–"));
-        ((TextView) findViewById(R.id.tvAverageNote)).setText(R.string.progress_average_note);
-        ((TextView) findViewById(R.id.tvBest)).setText(Formatters.score(stats.best, "–"));
-        ((TextView) findViewById(R.id.tvLast)).setText(Formatters.score(stats.last, "–"));
-        ((TextView) findViewById(R.id.tvCount)).setText(String.valueOf(stats.count));
+                getResources().getQuantityString(R.plurals.progress_subtitle, history.size(), history.size()));
+        ((TextView) findViewById(R.id.tvAverage)).setText(
+                Formatters.score(ScoreAverages.finalAverage(reports), "–"));
 
-        ProgressStats.CriterionAverage weakest = stats.weakest();
-        View focus = findViewById(R.id.sectionFocus);
-        if (weakest == null) {
-            focus.setVisibility(View.GONE);
-        } else {
-            focus.setVisibility(View.VISIBLE);
-            ((TextView) findViewById(R.id.tvFocus)).setText(
-                    getString(R.string.progress_focus_text, weakest.name, Formatters.score(weakest.average, "–")));
-        }
-
-        fillCriteria(stats);
-        fillBullets(R.id.sectionImprove, R.id.improveContainer, stats.improve);
-        fillBullets(R.id.sectionStrengths, R.id.strengthsContainer, stats.strengths);
-        fillBullets(R.id.sectionStudy, R.id.studyContainer, stats.study);
+        fillCriteria(ScoreAverages.byCriterion(reports));
+        fillHistory(history);
     }
 
-    private void fillCriteria(ProgressStats stats) {
+    private void fillCriteria(List<ScoreAverages.Criterion> criteria) {
         View section = findViewById(R.id.sectionCriteria);
         LinearLayout container = findViewById(R.id.criteriaContainer);
         container.removeAllViews();
-        section.setVisibility(stats.criteria.isEmpty() ? View.GONE : View.VISIBLE);
-        for (int i = 0; i < stats.criteria.size(); i++) {
-            ProgressStats.CriterionAverage criterion = stats.criteria.get(i);
+        section.setVisibility(criteria.isEmpty() ? View.GONE : View.VISIBLE);
+        for (int i = 0; i < criteria.size(); i++) {
+            ScoreAverages.Criterion criterion = criteria.get(i);
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
@@ -116,30 +98,38 @@ public final class ProgressActivity extends AppCompatActivity {
 
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            if (i > 0) params.topMargin = dp(12);
+            if (i > 0) params.topMargin = Math.round(12 * getResources().getDisplayMetrics().density);
             container.addView(row, params);
         }
     }
 
-    private void fillBullets(int sectionId, int containerId, List<String> points) {
-        View section = findViewById(sectionId);
-        LinearLayout container = findViewById(containerId);
+    private void fillHistory(List<PracticeHistory.Entry> history) {
+        LinearLayout container = findViewById(R.id.historyContainer);
         container.removeAllViews();
-        section.setVisibility(points.isEmpty() ? View.GONE : View.VISIBLE);
-        for (int i = 0; i < points.size(); i++) {
-            TextView bullet = new TextView(this);
-            bullet.setText("•  " + points.get(i));
-            bullet.setTextSize(16);
-            bullet.setLineSpacing(0f, 1.1f);
-            bullet.setTextColor(ContextCompat.getColor(this, R.color.body_indigo));
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            if (i > 0) params.topMargin = dp(10);
-            container.addView(bullet, params);
-        }
-    }
+        LayoutInflater inflater = LayoutInflater.from(this);
+        for (PracticeHistory.Entry entry : history) {
+            View row = inflater.inflate(R.layout.item_history, container, false);
+            EvaluationReport report = entry.report;
+            String score = Formatters.score(report.notaFinal, "–");
 
-    private int dp(int value) {
-        return Math.round(value * getResources().getDisplayMetrics().density);
+            ((TextView) row.findViewById(R.id.tvDate)).setText(Formatters.dateTime(entry.timestamp));
+            ((TextView) row.findViewById(R.id.tvScore)).setText(score);
+
+            StringBuilder meta = new StringBuilder();
+            if (report.nivel != null && !report.nivel.trim().isEmpty()) meta.append(report.nivel.trim());
+            if (report.contexto != null && report.contexto.duracaoSegundos > 0) {
+                if (meta.length() > 0) meta.append(" · ");
+                meta.append(Formatters.clock(report.contexto.duracaoSegundos));
+            }
+            TextView tvMeta = (TextView) row.findViewById(R.id.tvMeta);
+            tvMeta.setText(meta);
+            tvMeta.setVisibility(meta.length() == 0 ? View.GONE : View.VISIBLE);
+
+            row.setContentDescription(getString(R.string.hist_item_description,
+                    Formatters.dateTime(entry.timestamp), score));
+            row.setOnClickListener(v -> startActivity(
+                    ResultActivity.historyIntent(this, report.toJson(), entry.timestamp)));
+            container.addView(row);
+        }
     }
 }

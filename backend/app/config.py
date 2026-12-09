@@ -38,6 +38,7 @@ class Settings:
     ws_base: str
     supabase_url: str = ""
     supabase_service_key: str = ""
+    max_conversation_bytes: int = 40 * 1024 * 1024
 
     @property
     def gemini_ws_url(self) -> str:
@@ -71,4 +72,5 @@ def get_settings() -> Settings:
         ws_base=os.getenv("GEMINI_WS_BASE", "wss://generativelanguage.googleapis.com").strip().rstrip("/"),
         supabase_url=os.getenv("SUPABASE_URL", "").strip().rstrip("/"),
         supabase_service_key=os.getenv("SUPABASE_SERVICE_KEY", "").strip(),
+        max_conversation_bytes=_int("MAX_CONVERSATION_MB", 40) * 1024 * 1024,
     )

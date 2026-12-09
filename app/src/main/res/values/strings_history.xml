@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Meu progresso: histórico -->
+    <string name="hist_title">Histórico de práticas</string>
+    <string name="hist_hint">Toque em uma prática para ver o detalhamento.</string>
+    <string name="hist_item_meta">%1$s · %2$s</string>
+    <string name="hist_item_description">Prática de %1$s, nota %2$s de 5. Toque para ver o detalhamento.</string>
+    <string name="hist_empty_message">Faça uma prática oral para ver aqui suas notas e o histórico das suas conversas.</string>
+    <string name="hist_average_with_scale">de 5</string>
+
+    <!-- Detalhamento da avaliação -->
+    <string name="hist_done_date">Prática de %1$s</string>
+    <string name="hist_conversation_title">Conversa gravada</string>
+    <string name="hist_conversation_hint">Ouça a conversa completa: a sua voz e a do examinador.</string>
+    <string name="hist_conversation_loading">Carregando a conversa…</string>
+    <string name="hist_conversation_error">Não foi possível carregar a conversa. Toque para tentar de novo.</string>
+    <string name="hist_play">Ouvir conversa</string>
+    <string name="hist_pause">Pausar</string>
+    <string name="hist_resume">Continuar</string>
+    <string name="hist_replay">Ouvir novamente</string>
+    <string name="hist_loading_button">Carregando…</string>
+    <string name="hist_time_format">%1$s / %2$s</string>
+
+    <!-- Feedbacks: resumo -->
+    <string name="hist_fb_strengths">Você foi bem</string>
+    <string name="hist_fb_improve">O que melhorar</string>
+    <string name="hist_fb_study">Estude isto</string>
+    <string name="hist_fb_empty">Sem destaques nesta prática.</string>
+    <string name="hist_full_report">Ver avaliação completa</string>
+</resources>

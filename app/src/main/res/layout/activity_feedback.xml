@@ -177,30 +177,33 @@
                     android:textSize="15sp" />
             </LinearLayout>
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="24dp"
-                android:text="@string/feedback_in_speech"
-                android:textColor="@color/navy"
-                android:textSize="18sp"
-                android:textStyle="bold" />
-
+            <!-- Resumo da prática: o que foi bem, o que melhorar e o que estudar -->
             <LinearLayout
-                android:id="@+id/evidenceContainer"
+                android:id="@+id/highlightsContainer"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:background="@drawable/bg_card_soft"
-                android:orientation="vertical"
-                android:padding="16dp" />
+                android:layout_marginTop="24dp"
+                android:orientation="vertical" />
+
+            <TextView
+                android:id="@+id/btnFullReport"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="?attr/selectableItemBackground"
+                android:gravity="center"
+                android:minHeight="48dp"
+                android:text="@string/hist_full_report"
+                android:textColor="@color/primary"
+                android:textSize="17sp"
+                android:textStyle="bold" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnPractice"
                 style="@style/Button.Main"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
+                android:layout_marginTop="8dp"
                 android:text="@string/feedback_practice_again"
                 />
         </LinearLayout>

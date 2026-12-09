@@ -36,6 +36,10 @@ public final class Formatters {
         return new SimpleDateFormat("dd/MM/yyyy", PT_BR).format(new Date(millis));
     }
 
+    public static String dateTime(long millis) {
+        return new SimpleDateFormat("dd/MM/yyyy 'às' HH:mm", PT_BR).format(new Date(millis));
+    }
+
     public static String firstSentence(String text, int maxChars) {
         if (text == null) return "";
         String t = text.trim().replaceAll("\\s+", " ");

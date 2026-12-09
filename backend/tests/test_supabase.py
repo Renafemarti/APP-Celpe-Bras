@@ -94,3 +94,42 @@ def test_list_evaluations_recusa_id_que_nao_e_uuid(settings):
     client = FakeClient(Resp(200, []))
     assert supabase.list_evaluations(settings, client, "1 or 1=1") == []
     assert client.calls == []
+
+
+AUDIO = "a" * 32
+
+
+class BinResp(Resp):
+    def __init__(self, status=200, content=b"", text=""):
+        super().__init__(status, None, text)
+        self.content = content
+
+
+def test_save_conversation_usa_pasta_do_usuario(settings):
+    client = FakeClient(Resp(200))
+    supabase.save_conversation(settings, client, UID, AUDIO, b"m4a")
+    method, url, kw = client.calls[0]
+    assert method == "POST"
+    assert url == f"https://abc.supabase.co/storage/v1/object/conversas/{UID}/{AUDIO}.m4a"
+    assert kw["content"] == b"m4a" and kw["headers"]["Content-Type"] == "audio/mp4"
+
+
+def test_save_conversation_recusa_ids_invalidos_e_erro_do_storage(settings):
+    with pytest.raises(ValueError):
+        supabase.save_conversation(settings, FakeClient(Resp(200)), UID, "../../x", b"m4a")
+    with pytest.raises(RuntimeError):
+        supabase.save_conversation(settings, FakeClient(Resp(403, text="no")), UID, AUDIO, b"m4a")
+
+
+def test_load_conversation_devolve_bytes_ou_none(settings):
+    assert supabase.load_conversation(settings, FakeClient(BinResp(200, b"xyz")), UID, AUDIO) == b"xyz"
+    assert supabase.load_conversation(settings, FakeClient(BinResp(400)), UID, AUDIO) is None
+    assert supabase.load_conversation(settings, FakeClient(BinResp(404)), UID, AUDIO) is None
+    assert supabase.load_conversation(settings, FakeClient(BinResp(200)), UID, "../x") is None
+
+
+def test_load_conversation_falha_do_storage_da_502(settings):
+    for client in (FakeClient(error=TimeoutError()), FakeClient(BinResp(500))):
+        with pytest.raises(ApiError) as e:
+            supabase.load_conversation(settings, client, UID, AUDIO)
+        assert e.value.status == 502

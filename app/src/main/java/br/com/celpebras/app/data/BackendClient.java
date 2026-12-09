@@ -7,7 +7,10 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.ConnectException;
 import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
@@ -57,7 +60,7 @@ public final class BackendClient {
     }
 
     public JsonArray fetchPractices(String token) throws IOException {
-        Request.Builder builder = new Request.Builder().url(AppConfig.apiBaseUrl() + "/praticas").get();
+        Request.Builder builder = new Request.Builder().url(AppConfig.apiBaseUrl() + "/praticas?limit=" + PracticeHistory.MAX_ENTRIES).get();
         addKey(builder);
         addToken(builder, token);
         String body = execute(shortClient, builder.build());
@@ -78,16 +81,56 @@ public final class BackendClient {
     }
 
     public String evaluate(File wav, String transcript, int durationSeconds, String token) throws IOException {
-        RequestBody form = new MultipartBody.Builder()
+        return evaluate(wav, null, transcript, durationSeconds, token);
+    }
+
+
+    public String evaluate(File wav, File conversation, String transcript, int durationSeconds, String token)
+            throws IOException {
+        MultipartBody.Builder multipart = new MultipartBody.Builder()
                 .setType(MultipartBody.FORM)
                 .addFormDataPart("transcript", transcript)
                 .addFormDataPart("duration_seconds", String.valueOf(durationSeconds))
-                .addFormDataPart("audio", "sessao.wav", RequestBody.create(MediaType.parse("audio/wav"), wav))
-                .build();
+                .addFormDataPart("audio", "sessao.wav", RequestBody.create(MediaType.parse("audio/wav"), wav));
+        if (conversation != null && token != null) {
+            multipart.addFormDataPart("conversation", "conversa.m4a",
+                    RequestBody.create(MediaType.parse("audio/mp4"), conversation));
+        }
+        RequestBody form = multipart.build();
         Request.Builder builder = new Request.Builder().url(AppConfig.apiBaseUrl() + "/avaliacao").post(form);
         addKey(builder);
         if (token != null) addToken(builder, token);
         return execute(longClient, builder.build());
+    }
+
+    public void downloadConversation(String token, String audioId, File target) throws IOException {
+        Request.Builder builder = new Request.Builder().url(AppConfig.apiBaseUrl() + "/conversas/" + audioId).get();
+        addKey(builder);
+        addToken(builder, token);
+        File part = new File(target.getPath() + ".part");
+        try (Response response = longClient.newCall(builder.build()).execute()) {
+            ResponseBody body = response.body();
+            if (!response.isSuccessful() || body == null) {
+                String text = body != null ? body.string() : "";
+                String message = describeError(response.code(), text);
+                if (response.code() == 401) throw new SessionExpiredException(message);
+                throw new BackendException(message);
+            }
+            try (InputStream in = body.byteStream(); OutputStream out = new FileOutputStream(part)) {
+                byte[] buffer = new byte[16 * 1024];
+                int read;
+                while ((read = in.read(buffer)) != -1) out.write(buffer, 0, read);
+            }
+            if (!part.renameTo(target)) throw new BackendException("Não foi possível salvar a conversa no aparelho.");
+        } catch (BackendException e) {
+            throw e;
+        } catch (UnknownHostException | ConnectException e) {
+            throw new BackendException("Não consegui falar com o servidor. Verifique sua conexão.");
+        } catch (SocketTimeoutException e) {
+            throw new BackendException("O servidor demorou demais para responder. Tente novamente.");
+        } finally {
+            if (part.exists() && !part.delete()) part.deleteOnExit();
+        }
     }
 
     private void addKey(Request.Builder builder) {

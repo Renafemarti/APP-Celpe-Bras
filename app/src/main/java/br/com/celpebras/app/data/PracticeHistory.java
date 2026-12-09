@@ -12,7 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class PracticeHistory {
-    public static final int MAX_ENTRIES = 30;
+    public static final int MAX_ENTRIES = 100;
 
     private static final String PREFS = "practice_history";
     private static final String KEY_ENTRIES = "entries";

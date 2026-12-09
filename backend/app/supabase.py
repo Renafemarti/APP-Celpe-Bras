@@ -16,7 +16,10 @@ from .errors import ApiError
 log = logging.getLogger("celpe.supabase")
 _UUID_RE = re.compile(r"^[0-9a-fA-F-]{36}$")
 TIMEOUT = 15.0
+STORAGE_TIMEOUT = 60.0
 MAX_LIST = 100
+CONVERSATION_BUCKET = "conversas"
+_AUDIO_ID_RE = re.compile(r"^[0-9a-f]{32}$")
 
 
 def configured(settings: Settings) -> bool:
@@ -85,3 +88,42 @@ def list_evaluations(settings: Settings, client: Any, user_id: str, limit: int =
         log.warning("Supabase /rest/v1/evaluations respondeu %s", response.status_code)
         raise ApiError(502, "database_unavailable", "Não consegui ler seu histórico agora.")
     return [{"id": r["id"], "created_at": r["created_ms"], "report": r["report"]} for r in response.json()]
+
+
+def valid_audio_id(audio_id: str) -> bool:
+    return bool(_AUDIO_ID_RE.match(audio_id or ""))
+
+
+def _conversation_url(settings: Settings, user_id: str, audio_id: str) -> str:
+    return f"{settings.supabase_url}/storage/v1/object/{CONVERSATION_BUCKET}/{user_id}/{audio_id}.m4a"
+
+
+def save_conversation(settings: Settings, client: Any, user_id: str, audio_id: str, data: bytes) -> None:
+    """Guarda a conversa completa (áudio do aluno + do examinador) no Storage privado."""
+    if not _UUID_RE.match(user_id) or not valid_audio_id(audio_id):
+        raise ValueError("identificador inválido")
+    response = client.post(
+        _conversation_url(settings, user_id, audio_id),
+        headers={**_headers(settings), "Content-Type": "audio/mp4", "x-upsert": "false"},
+        content=data,
+        timeout=STORAGE_TIMEOUT,
+    )
+    if response.status_code not in (200, 201):
+        raise RuntimeError(f"Supabase Storage recusou o áudio ({response.status_code}): {response.text[:200]}")
+
+
+def load_conversation(settings: Settings, client: Any, user_id: str, audio_id: str) -> bytes | None:
+    """Áudio da conversa do próprio usuário, ou None se não existe."""
+    if not _UUID_RE.match(user_id) or not valid_audio_id(audio_id):
+        return None
+    try:
+        response = client.get(_conversation_url(settings, user_id, audio_id), headers=_headers(settings), timeout=STORAGE_TIMEOUT)
+    except Exception as exc:
+        log.warning("falha ao ler a conversa no Storage: %s", type(exc).__name__)
+        raise ApiError(502, "storage_unavailable", "Não consegui carregar a conversa agora.") from exc
+    if response.status_code in (400, 404):
+        return None
+    if response.status_code != 200:
+        log.warning("Supabase Storage respondeu %s", response.status_code)
+        raise ApiError(502, "storage_unavailable", "Não consegui carregar a conversa agora.")
+    return response.content

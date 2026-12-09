@@ -4,6 +4,7 @@ import logging
 import shutil
 import tempfile
 import time
+import uuid
 import wave
 from pathlib import Path
 from typing import Any
@@ -12,7 +13,7 @@ import httpx
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, Form, Request, UploadFile, WebSocket
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from starlette.concurrency import run_in_threadpool
 
 from . import evaluation, live, supabase
@@ -102,6 +103,25 @@ async def list_practices(
     return {"items": await run_in_threadpool(work)}
 
 
+@app.get("/conversas/{audio_id}", dependencies=[Depends(require_app_key)])
+async def get_conversation(
+    audio_id: str,
+    user: dict[str, Any] = Depends(require_user),
+    settings: Settings = Depends(settings_dep),
+) -> Response:
+    if not supabase.valid_audio_id(audio_id):
+        raise ApiError(404, "audio_not_found", "Conversa não encontrada.")
+
+    def work() -> bytes | None:
+        with httpx.Client() as client:
+            return supabase.load_conversation(settings, client, user["id"], audio_id)
+
+    data = await run_in_threadpool(work)
+    if data is None:
+        raise ApiError(404, "audio_not_found", "Conversa não encontrada.")
+    return Response(content=data, media_type="audio/mp4", headers={"Cache-Control": "private, max-age=3600"})
+
+
 @app.websocket("/ws/live")
 async def live_relay(websocket: WebSocket) -> None:
     settings = get_settings()
@@ -144,10 +164,32 @@ def _store_report(settings: Settings, user_id: str, report: dict[str, Any]) -> N
         logging.getLogger("celpe.main").exception("não foi possível guardar a avaliação do usuário %s", user_id)
 
 
+def _store_conversation(settings: Settings, user_id: str, audio_id: str, data: bytes) -> bool:
+    try:
+        with httpx.Client() as client:
+            supabase.save_conversation(settings, client, user_id, audio_id, data)
+        return True
+    except Exception:  # noqa: BLE001 - sem o áudio a avaliação continua valendo
+        logging.getLogger("celpe.main").exception("não foi possível guardar a conversa do usuário %s", user_id)
+        return False
+
+
+async def _read_limited(upload: UploadFile, limit: int) -> bytes | None:
+    """Lê o arquivo inteiro; devolve None se passar do limite (a conversa é opcional)."""
+    data = bytearray()
+    while chunk := await upload.read(1024 * 1024):
+        data.extend(chunk)
+        if len(data) > limit:
+            logging.getLogger("celpe.main").warning("conversa maior que o limite de %s bytes; não será guardada", limit)
+            return None
+    return bytes(data) or None
+
+
 @app.post("/avaliacao", dependencies=[Depends(require_app_key)])
 async def create_evaluation(
     request: Request,
     audio: UploadFile = File(...),
+    conversation: UploadFile | None = File(None),
     transcript: str = Form(""),
     duration_seconds: int = Form(0),
     settings: Settings = Depends(settings_dep),
@@ -161,6 +203,11 @@ async def create_evaluation(
     # Token inválido/expirado também é tratado como visitante; se o Supabase estiver fora do ar,
     # recusa antes de gastar a avaliação (o app pode tentar de novo).
     user = await run_in_threadpool(_user_from_request, request, settings)
+
+    # a conversa completa (aluno + examinador) é opcional e só vale para quem tem conta
+    conversation_bytes: bytes | None = None
+    if conversation is not None and user is not None:
+        conversation_bytes = await _read_limited(conversation, settings.max_conversation_bytes)
 
     temp_path: Path | None = None
     try:
@@ -181,9 +228,15 @@ async def create_evaluation(
 
         report = await run_in_threadpool(work)
         if user is not None:
+            if conversation_bytes:
+                audio_id = uuid.uuid4().hex
+                if await run_in_threadpool(_store_conversation, settings, user["id"], audio_id, conversation_bytes):
+                    report["audio_id"] = audio_id
             await run_in_threadpool(_store_report, settings, user["id"], report)
         return report
     finally:
         await audio.close()
+        if conversation is not None:
+            await conversation.close()
         if temp_path is not None:
             temp_path.unlink(missing_ok=True)

@@ -35,6 +35,11 @@ public final class EvaluationReport {
     public List<String> limitacoes = new ArrayList<>();
     public String confianca;
     public String aviso;
+    @SerializedName("audio_id") public String audioId;
+
+    public String toJson() {
+        return new Gson().toJson(this);
+    }
 
     public static EvaluationReport fromJson(String json) {
         EvaluationReport report = new Gson().fromJson(json, EvaluationReport.class);

@@ -6,7 +6,9 @@ import android.util.Log;
 
 import br.com.celpebras.app.R;
 import br.com.celpebras.app.audio.AudioRouter;
+import br.com.celpebras.app.audio.ConversationMixer;
 import br.com.celpebras.app.audio.MicCapture;
+import br.com.celpebras.app.audio.ModelTrack;
 import br.com.celpebras.app.audio.SpeakerPlayer;
 import br.com.celpebras.app.audio.WavFile;
 import br.com.celpebras.app.config.AppConfig;
@@ -78,6 +80,10 @@ public final class ConversationSession {
     private LiveSocket socket;
     private File pcmFile;
     private File wavFile;
+    // voz do examinador alinhada no tempo e a conversa completa (aluno + examinador) para guardar
+    private volatile ModelTrack modelTrack;
+    private File modelFile;
+    private File conversationFile;
     private int recordedSeconds;
     private String pendingNotice;
     //executor responsável por verificar o tempo da etapa atual
@@ -350,6 +356,8 @@ public final class ConversationSession {
         }
         try {
             pcmFile = File.createTempFile("celpe_", ".pcm", context.getCacheDir());
+            modelFile = File.createTempFile("celpe_modelo_", ".pcm", context.getCacheDir());
+            modelTrack = new ModelTrack(modelFile, SystemClock::elapsedRealtime, SystemClock.elapsedRealtime());
             mic = new MicCapture(new MicCapture.Listener() {
                 @Override
                 public void onChunk(byte[] pcm, int length) {
@@ -387,10 +395,14 @@ public final class ConversationSession {
                 if (paused) break; // pausado: a fala do agente é descartada
                 SpeakerPlayer p = player;
                 if (p != null) p.play(event.audio);
+                ModelTrack track = modelTrack;
+                if (track != null) track.add(event.audio);
                 break;
             case INTERRUPTED:
                 SpeakerPlayer pl = player;
                 if (pl != null) pl.flush();
+                ModelTrack interrupted = modelTrack;
+                if (interrupted != null) interrupted.interrupt();
                 break;
             case INPUT_TEXT:
                 if (!TranscriptFilter.isLatinText(event.text)) break;
@@ -469,15 +481,18 @@ public final class ConversationSession {
         final File wav = wavFile;
         final String text = transcript.fullText();
         final int seconds = recordedSeconds;
+        final boolean signedIn = AuthStore.get(context).isSignedIn();
         evaluator.execute(() -> {
             try {
+                // a conversa completa só é guardada para quem tem conta; falhar aqui não impede a avaliação
+                File conversation = signedIn ? prepareConversationAudio() : null;
                 String token;
                 try {
                     token = AuthStore.get(context).freshAccessToken();
                 } catch (BackendClient.SessionExpiredException expired) {
                     token = null; // sessão perdida: a avaliação é feita como visitante (não fica guardada)
                 }
-                String json = backend.evaluate(wav, text, seconds, token);
+                String json = backend.evaluate(wav, conversation, text, seconds, token);
                 EvaluationReport.fromJson(json);
                 if (sid != sessionId) return;
                 deleteFiles();
@@ -491,6 +506,28 @@ public final class ConversationSession {
             }
         });
     }
+    
+    private File prepareConversationAudio() {
+        if (conversationFile != null && conversationFile.exists()) return conversationFile;
+        if (wavFile == null || !wavFile.exists() || modelFile == null || !modelFile.exists()) return null;
+        try {
+            File out = File.createTempFile("celpe_conversa_", ".m4a", context.getCacheDir());
+            conversationFile = out;
+            ConversationMixer.mixToAac(wavFile, modelFile, out);
+            return out;
+        } catch (IOException | RuntimeException e) {
+            Log.w("ConversationSession", "Não foi possível montar o áudio da conversa: " + e.getMessage());
+            if (conversationFile != null && !conversationFile.delete()) conversationFile.deleteOnExit();
+            conversationFile = null;
+            return null;
+        }
+    }
+
+    private void closeModelTrack() {
+        ModelTrack track = modelTrack;
+        modelTrack = null;
+        if (track != null) track.close();
+    }
 
     private void teardownLive() {
         muted = false;
@@ -500,6 +537,7 @@ public final class ConversationSession {
         if (mic != null) mic.stop();
         if (player != null) player.stop();
         if (router != null) router.stop();
+        closeModelTrack();
         socket = null;
         mic = null;
         player = null;
@@ -514,8 +552,17 @@ public final class ConversationSession {
         if (wavFile != null && wavFile.exists() && !wavFile.delete()) {
             Log.w("ConversationSession", "Não foi possível excluir o arquivo WAV.");
         }
+        closeModelTrack();
+        if (modelFile != null && modelFile.exists() && !modelFile.delete()) {
+            Log.w("ConversationSession", "Não foi possível excluir a trilha do examinador.");
+        }
+        if (conversationFile != null && conversationFile.exists() && !conversationFile.delete()) {
+            Log.w("ConversationSession", "Não foi possível excluir o áudio da conversa.");
+        }
         pcmFile = null;
         wavFile = null;
+        modelFile = null;
+        conversationFile = null;
     }
 
     private void fail(int sid, String message) {

@@ -2,11 +2,6 @@ package br.com.celpebras.app.ui.feedback;
 
 import android.graphics.Color;
 import android.os.Bundle;
-import android.text.SpannableString;
-import android.text.Spanned;
-import android.text.style.ForegroundColorSpan;
-import android.text.style.StyleSpan;
-import android.text.style.UnderlineSpan;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -23,23 +18,23 @@ import br.com.celpebras.app.data.model.EvaluationReport;
 import br.com.celpebras.app.ui.SystemBars;
 import br.com.celpebras.app.ui.login.AuthGuard;
 import br.com.celpebras.app.ui.nav.BottomNav;
+import br.com.celpebras.app.ui.result.ResultActivity;
 import br.com.celpebras.app.util.Formatters;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Feedback da prática oral mais recente: nota, medidores por critério (com a meta e a variação
- * em relação à prática anterior) e os trechos da fala usados como evidência.
- */
+
 public final class FeedbackActivity extends AppCompatActivity {
     /** Nota-alvo mostrada em cada medidor. */
     private static final double GOAL = 4.0;
     private static final int GAUGES_PER_ROW = 3;
+    private static final int HIGHLIGHTS_PER_CARD = 3;
+    private static final int HIGHLIGHT_MAX_CHARS = 110;
 
     private View contentGroup;
     private View emptyGroup;
     private LinearLayout gaugeContainer;
-    private LinearLayout evidenceContainer;
+    private LinearLayout highlightsContainer;
     private TextView tvCriterionTitle;
     private TextView tvCriterionBody;
 
@@ -60,7 +55,7 @@ public final class FeedbackActivity extends AppCompatActivity {
         contentGroup = findViewById(R.id.contentGroup);
         emptyGroup = findViewById(R.id.emptyGroup);
         gaugeContainer = findViewById(R.id.gaugeContainer);
-        evidenceContainer = findViewById(R.id.evidenceContainer);
+        highlightsContainer = findViewById(R.id.highlightsContainer);
         tvCriterionTitle = findViewById(R.id.tvCriterionTitle);
         tvCriterionBody = findViewById(R.id.tvCriterionBody);
 
@@ -100,7 +95,11 @@ public final class FeedbackActivity extends AppCompatActivity {
         items = report.itens;
         buildGauges(previous);
         if (!items.isEmpty()) select(weakestIndex());
-        else showEvidence(null);
+        else clearCriterion();
+
+        buildHighlights(report);
+        findViewById(R.id.btnFullReport).setOnClickListener(v ->
+                startActivity(ResultActivity.historyIntent(this, report.toJson(), current.timestamp)));
     }
 
     private void buildGauges(EvaluationReport previous) {
@@ -190,38 +189,61 @@ public final class FeedbackActivity extends AppCompatActivity {
         }
         tvCriterionTitle.setText(title);
         tvCriterionBody.setText(item.justificativa != null ? item.justificativa : "");
-        showEvidence(item);
     }
 
-    private void showEvidence(EvaluationReport.Item item) {
-        evidenceContainer.removeAllViews();
-        boolean belowGoal = item != null && item.nota != null && item.nota < GOAL;
-        if (item == null || item.evidencias == null || item.evidencias.isEmpty()) {
-            TextView none = new TextView(this);
-            none.setText(R.string.feedback_no_evidence);
-            none.setTextSize(15);
-            none.setTextColor(ContextCompat.getColor(this, R.color.body_indigo));
-            evidenceContainer.addView(none);
-            return;
-        }
-        for (int i = 0; i < item.evidencias.size(); i++) {
-            TextView quote = new TextView(this);
-            quote.setTextSize(20);
-            quote.setLineSpacing(0f, 1.1f);
-            quote.setTextColor(ContextCompat.getColor(this, R.color.navy));
-            SpannableString text = new SpannableString("“" + item.evidencias.get(i) + "”");
-            if (belowGoal) {
-                // trecho de um critério abaixo da meta: destacado como no design (cor + sublinhado)
-                text.setSpan(new ForegroundColorSpan(ContextCompat.getColor(this, R.color.highlight_pink)),
-                        0, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                text.setSpan(new UnderlineSpan(), 0, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                text.setSpan(new StyleSpan(android.graphics.Typeface.BOLD), 0, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            }
-            quote.setText(text);
+    private void clearCriterion() {
+        tvCriterionTitle.setText("");
+        tvCriterionBody.setText("");
+    }
+
+    private void buildHighlights(EvaluationReport report) {
+        highlightsContainer.removeAllViews();
+        EvaluationReport.Feedback feedback = report.feedback;
+        addHighlightCard(R.string.hist_fb_strengths, R.color.green, feedback.pontosFortes);
+        addHighlightCard(R.string.hist_fb_improve, R.color.feedback_amber, feedback.pontosAMelhorar);
+        addHighlightCard(R.string.hist_fb_study, R.color.primary, feedback.sugestoesEstudo);
+    }
+
+    private void addHighlightCard(int titleRes, int colorRes, List<String> points) {
+        if (points == null || points.isEmpty()) return;
+        int color = ContextCompat.getColor(this, colorRes);
+
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackgroundResource(R.drawable.bg_card_soft);
+        card.setPadding(dp(18), dp(16), dp(18), dp(16));
+
+        TextView title = new TextView(this);
+        title.setText(titleRes);
+        title.setTextSize(18);
+        title.setTypeface(title.getTypeface(), android.graphics.Typeface.BOLD);
+        title.setTextColor(color);
+        card.addView(title);
+
+        int shown = 0;
+        for (String point : points) {
+            String text = Formatters.firstSentence(point, HIGHLIGHT_MAX_CHARS);
+            if (text.isEmpty()) continue;
+            if (shown++ == HIGHLIGHTS_PER_CARD) break;
+            TextView line = new TextView(this);
+            line.setText("•  " + text);
+            line.setTextSize(16);
+            line.setLineSpacing(0f, 1.1f);
+            line.setTextColor(ContextCompat.getColor(this, R.color.navy));
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            if (i > 0) params.topMargin = Math.round(14 * getResources().getDisplayMetrics().density);
-            evidenceContainer.addView(quote, params);
+            params.topMargin = dp(8);
+            card.addView(line, params);
         }
+        if (shown == 0) return;
+
+        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        if (highlightsContainer.getChildCount() > 0) cardParams.topMargin = dp(12);
+        highlightsContainer.addView(card, cardParams);
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 }

@@ -24,6 +24,9 @@ public final class ResultActivity extends AppCompatActivity {
     private static final String EXTRA_REPORT = "report_json";
 
     private static final String EXTRA_GUEST = "guest";
+    private static final String EXTRA_TIMESTAMP = "history_timestamp";
+
+    private ConversationPlayerController conversationPlayer;
 
     public static Intent intent(Context context, String reportJson) {
         return intent(context, reportJson, false);
@@ -34,6 +37,11 @@ public final class ResultActivity extends AppCompatActivity {
         return new Intent(context, ResultActivity.class)
                 .putExtra(EXTRA_REPORT, reportJson)
                 .putExtra(EXTRA_GUEST, guest);
+    }
+
+    /** Abre o detalhamento de uma prática já feita (histórico ou Feedbacks), com a data dela. */
+    public static Intent historyIntent(Context context, String reportJson, long timestamp) {
+        return intent(context, reportJson, false).putExtra(EXTRA_TIMESTAMP, timestamp);
     }
 
     @Override
@@ -54,7 +62,14 @@ public final class ResultActivity extends AppCompatActivity {
         SystemBars.applyPadding(findViewById(R.id.root));
         findViewById(R.id.btnBack).setOnClickListener(v -> finish());
         findViewById(R.id.btnAgain).setOnClickListener(v -> finish());
-        if (getIntent().getBooleanExtra(EXTRA_GUEST, false)) {
+        boolean history = getIntent().hasExtra(EXTRA_TIMESTAMP);
+        if (history) {
+            // prática antiga: mostra a data no lugar de "Prática concluída!", sem "Praticar novamente"
+            ((TextView) findViewById(R.id.tvDone)).setText(getString(R.string.hist_done_date,
+                    Formatters.dateTime(getIntent().getLongExtra(EXTRA_TIMESTAMP, 0L))));
+            findViewById(R.id.btnAgain).setVisibility(View.GONE);
+            BottomNav.setup(this, BottomNav.Tab.FEEDBACK, tab -> BottomNav.go(this, tab));
+        } else if (getIntent().getBooleanExtra(EXTRA_GUEST, false)) {
             findViewById(R.id.bottomNav).setVisibility(View.GONE);
             findViewById(R.id.tvGuestNotice).setVisibility(View.VISIBLE);
         } else {
@@ -64,10 +79,27 @@ public final class ResultActivity extends AppCompatActivity {
             });
         }
 
+        if (!getIntent().getBooleanExtra(EXTRA_GUEST, false)) {
+            conversationPlayer = ConversationPlayerController.attach(
+                    this, findViewById(R.id.conversationCard), report.audioId);
+        }
+
         bindScore(report);
         bindCriteria(report);
         bindFeedback(report);
         bindFooter(report);
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (conversationPlayer != null) conversationPlayer.pause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (conversationPlayer != null) conversationPlayer.release();
+        super.onDestroy();
     }
 
     private void bindScore(EvaluationReport report) {
