@@ -4,12 +4,29 @@ from __future__ import annotations
 # O aplicativo entrega uma de cada vez ao modelo: a 1ª aos 5 minutos e as seguintes quando o estudante
 # termina de responder (função proxima_pergunta). O modelo nunca escolhe o tema sozinho.
 PROVOCATIVE_QUESTIONS: tuple[str, ...] = (
-    "Tema 1: o uso de celulares e redes sociais no dia a dia. Peça que o estudante diga o que pensa, "
-    "compare com o que acontece no país dele e dê exemplos da própria experiência.",
-    "Tema 2: o trabalho remoto e o equilíbrio entre vida profissional e pessoal. Peça que o estudante "
-    "opine, compare vantagens e desvantagens e imagine como isso será no futuro.",
-    "Tema 3: o cuidado com o meio ambiente e o consumo consciente. Peça que o estudante interprete o tema, "
-    "relacione-o ao seu país e sugira o que as pessoas poderiam fazer.",
+    "Elemento provocador 1, tema EDUCAÇÃO E TECNOLOGIA. Leia em voz alta ao estudante este texto: "
+    "\"A tecnologia está transformando a educação. Atualmente, estudantes podem utilizar plataformas digitais, "
+    "videoaulas e ferramentas de inteligência artificial para aprender e pesquisar. Apesar dessas vantagens, "
+    "nem todos possuem acesso à internet ou aos equipamentos necessários. Isso levanta discussões sobre a "
+    "qualidade do ensino e a desigualdade no acesso à educação.\" "
+    "Depois pergunte, uma de cada vez, aguardando a resposta: você acredita que a tecnologia melhora a educação? "
+    "Por quê? Quais os principais problemas do ensino a distância? A inteligência artificial pode substituir os "
+    "professores? Comente brevemente cada resposta e peça exemplos e justificativas.",
+    "Elemento provocador 2, tema MEIO AMBIENTE E SUSTENTABILIDADE. Leia em voz alta ao estudante este texto: "
+    "\"O crescimento das cidades e o aumento do consumo trazem diversos desafios ambientais. O descarte incorreto "
+    "de resíduos, o desmatamento e a poluição afetam a qualidade de vida da população. Algumas cidades têm "
+    "investido em reciclagem, transporte público e áreas verdes, mas essas medidas dependem também da "
+    "participação dos cidadãos.\" "
+    "Depois pergunte, uma de cada vez: quais problemas ambientais você percebe na sua cidade? De quem é a "
+    "responsabilidade de preservar o meio ambiente? Que atitudes tornariam as cidades mais sustentáveis? "
+    "Peça exemplos e estimule a argumentação.",
+    "Elemento provocador 3, tema SOCIEDADE, CULTURA E COMPORTAMENTO. Leia em voz alta ao estudante este texto: "
+    "\"As redes sociais mudaram a maneira como as pessoas se comunicam e compartilham informações. Por um lado, "
+    "elas aproximam pessoas e facilitam o acesso às notícias. Por outro, podem contribuir para a divulgação de "
+    "notícias falsas, comparações sociais e conflitos. Por isso, é importante refletir sobre como utilizamos "
+    "essas ferramentas no cotidiano.\" "
+    "Depois pergunte, uma de cada vez: as redes sociais aproximam ou afastam as pessoas? Como identificar "
+    "notícias falsas? As redes influenciam o comportamento das pessoas? Peça justificativas e diferentes perspectivas.",
 )
 
 PROXIMA_PERGUNTA_FUNCTION: dict = {
