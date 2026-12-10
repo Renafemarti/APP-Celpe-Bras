@@ -160,14 +160,14 @@ async def relay(websocket: WebSocket, settings: Settings) -> None:
         for task in done:
             exc = task.exception()
             if exc and not isinstance(exc, (WebSocketDisconnect, websockets.ConnectionClosed)):
-                log.warning("relay encerrado por erro: %s", redact(repr(exc), settings.gemini_api_key))
+                    log.warning("relay encerrado por erro: %s", redact(repr(exc), settings.gemini_api_key))
     finally:
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
         try:
             await upstream.close()
-        except Exception:  # noqa: BLE001
+        except Exception:
             pass
         if websocket.application_state == WebSocketState.CONNECTED:
             try:
