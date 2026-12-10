@@ -23,7 +23,11 @@ import java.util.Collections;
 import java.util.List;
 import java.io.File;
 import java.io.IOException;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
@@ -76,8 +80,11 @@ public final class ConversationSession {
     private volatile long questionStartedAt;
     private volatile boolean closing;          // última pergunta respondida: despedida e encerramento
     private volatile boolean goodbyeStarted;
-    private static final long QUESTION_MAX_MS = 5 * 60 * 1000;     // tempo máximo por pergunta
-    private static final long QUESTION_MIN_MS = 10 * 1000;         // evita pular a pergunta sem o aluno responder
+    private static final long QUESTION_MAX_MS = 5 * 60 * 1000;     // tempo máximo por assunto
+    private static final long MIN_SPEECH_MS = 60 * 1000;           // o aluno deve falar ao menos 1 min por assunto
+    private static final float SPEECH_LEVEL = 0.06f;               // volume mínimo para contar como fala
+    private static final long MIX_TIMEOUT_SECONDS = 90;            // limite para montar o áudio do histórico
+    private final AtomicLong themeSpeechMs = new AtomicLong();     // tempo de fala do aluno no assunto atual
     private static final long GOODBYE_FALLBACK_MS = 25 * 1000;
     private static final String TOOL_NEXT_QUESTION = "proxima_pergunta";
     private volatile boolean muted;
@@ -131,9 +138,10 @@ public final class ConversationSession {
         if (questionIndex < qs.size()) {
             questionIndex++;
             questionStartedAt = SystemClock.elapsedRealtime();
-            s.sendText("[Tempo da pergunta esgotado] Agradeça brevemente a resposta e apresente agora, mudando "
-                    + "totalmente de assunto, a PERGUNTA " + questionIndex + " de " + qs.size() + ": "
-                    + qs.get(questionIndex - 1));
+            themeSpeechMs.set(0);
+            s.sendText("[Tempo do assunto esgotado] Agradeça brevemente a resposta e apresente agora, mudando "
+                    + "totalmente de tema, o ASSUNTO " + questionIndex + " de " + qs.size() + " (leia o texto e faça "
+                    + "as 3 perguntas, uma de cada vez): " + qs.get(questionIndex - 1));
         } else {
             startClosing();
             s.sendText("[Tempo esgotado] Agradeça, diga que a avaliação terminou e despeça-se em até duas frases, "
@@ -156,17 +164,22 @@ public final class ConversationSession {
         } else if (closing) {
             response.addProperty("fim", true);
             response.addProperty("instrucao", "A avaliação já terminou. Apenas se despeça.");
-        } else if (now - questionStartedAt < QUESTION_MIN_MS) {
-            response.addProperty("resultado", "A pergunta acabou de ser apresentada. Deixe o estudante responder "
-                    + "antes de avançar.");
+        } else if (themeSpeechMs.get() < MIN_SPEECH_MS && now - questionStartedAt < QUESTION_MAX_MS) {
+            long spoken = themeSpeechMs.get() / 1000;
+            response.addProperty("avancar", false);
+            response.addProperty("resultado", "O estudante falou cerca de " + spoken + " segundos neste assunto e o "
+                    + "mínimo é 60. NÃO avance. Continue no MESMO assunto: reformule a pergunta com outras palavras, "
+                    + "peça um exemplo, um motivo ou uma comparação, ou peça que ele explique melhor. Não repita a "
+                    + "mesma frase.");
         } else if (questionIndex < qs.size()) {
             questionIndex++;
             questionStartedAt = now;
+            themeSpeechMs.set(0);
             response.addProperty("numero", questionIndex);
             response.addProperty("total", qs.size());
-            response.addProperty("proxima_pergunta", qs.get(questionIndex - 1));
-            response.addProperty("instrucao", "Apresente esta pergunta agora. Mude completamente de assunto e não "
-                    + "volte ao tema anterior.");
+            response.addProperty("proximo_assunto", qs.get(questionIndex - 1));
+            response.addProperty("instrucao", "Apresente este assunto agora: leia o texto e faça as 3 perguntas, uma "
+                    + "de cada vez. Mude completamente de tema e não volte ao anterior.");
         } else {
             startClosing();
             response.addProperty("fim", true);
@@ -225,9 +238,11 @@ public final class ConversationSession {
             } else {
                 questionIndex = 1;
                 questionStartedAt = SystemClock.elapsedRealtime();
+                themeSpeechMs.set(0);
                 socket.sendText("[ETAPA 2] A etapa 1 terminou. Avise o estudante, em uma frase, que a primeira etapa "
-                        + "acabou e que agora começa a avaliação, com " + qs.size() + " perguntas. Apresente agora a "
-                        + "PERGUNTA 1 de " + qs.size() + ": " + qs.get(0));
+                        + "acabou e que agora começa a avaliação, com " + qs.size() + " assuntos. Apresente agora o "
+                        + "ASSUNTO 1 de " + qs.size() + " (leia o texto e faça as 3 perguntas, uma de cada vez): "
+                        + qs.get(0));
             }
         }
     }
@@ -400,6 +415,7 @@ public final class ConversationSession {
         // Toda nova sessão começa pela etapa de apresentação pessoal.
         conversationStage = ConversationStage.INTRODUCTION;
         questionIndex = 0;
+        themeSpeechMs.set(0);
         closing = false;
         goodbyeStarted = false;
         frozenSeconds = 0;
@@ -456,10 +472,39 @@ public final class ConversationSession {
         socket.connect();
     }
 
+    /** Sessão nova depois de uma queda: conta ao modelo em que ponto a conversa estava. */
+    private void sendResumeContext() {
+        LiveSocket s = socket;
+        if (s == null || !s.isReady()) return;
+        List<String> qs = questions();
+        StringBuilder sb = new StringBuilder("[RETOMADA] A conexão caiu e voltou. Não se apresente de novo nem "
+                + "cumprimente; continue de onde parou. ");
+        if (questionIndex > 0 && !qs.isEmpty() && questionIndex <= qs.size()) {
+            sb.append("Estamos na ETAPA 2 (avaliação), ASSUNTO ").append(questionIndex).append(" de ").append(qs.size())
+              .append(". Este é o assunto, com o texto e as perguntas: ").append(qs.get(questionIndex - 1))
+              .append(" Não leia o texto de novo; retome a pergunta em andamento com uma frase curta. ");
+        } else {
+            sb.append("Estamos na ETAPA 1 (conversa inicial). Faça a próxima pergunta aberta sobre o que o estudante "
+                    + "estava contando. ");
+        }
+        String lastUser = transcript.lastUserText();
+        String lastAgent = transcript.lastAgentText();
+        if (lastAgent != null && !lastAgent.isEmpty()) sb.append("Sua última fala foi: \"").append(lastAgent).append("\". ");
+        if (lastUser != null && !lastUser.isEmpty()) sb.append("A última fala do estudante foi: \"").append(lastUser).append("\".");
+        s.sendText(sb.toString());
+    }
+
     private void handleSetupComplete(int sid, boolean resumed) {
         if (sid != sessionId) return;
         if (resumed) {
             setPhase(Phase.LIVE, null);
+            return;
+        }
+        if (mic != null) {
+            // a retomada falhou e o LiveSocket abriu uma sessão NOVA: o microfone e as gravações continuam,
+            // só é preciso dar ao modelo o contexto para seguir de onde parou
+            setPhase(Phase.LIVE, null);
+            sendResumeContext();
             return;
         }
         try {
@@ -471,6 +516,10 @@ public final class ConversationSession {
                 public void onChunk(byte[] pcm, int length) {
                     LiveSocket s = socket;
                     if (s != null) s.sendAudio(pcm, length);
+                    MicCapture m = mic;
+                    if (m != null && !paused && m.getLevel() >= SPEECH_LEVEL) {
+                        themeSpeechMs.addAndGet(length / 32); // 16 kHz, 16 bits: 32 bytes por ms
+                    }
                 }
 
                 @Override
@@ -600,7 +649,7 @@ public final class ConversationSession {
         evaluator.execute(() -> {
             try {
                 // a conversa completa só é guardada para quem tem conta; falhar aqui não impede a avaliação
-                File conversation = signedIn ? prepareConversationAudio() : null;
+                File conversation = signedIn ? prepareConversationAudioWithTimeout() : null;
                 String token;
                 try {
                     token = AuthStore.get(context).freshAccessToken();
@@ -613,13 +662,29 @@ public final class ConversationSession {
                 deleteFiles();
                 setPhase(Phase.IDLE, null);
                 callback.onReport(json);
-            } catch (IOException | RuntimeException e) {
+            } catch (Throwable e) { // inclui erros inesperados: nunca deixa a tela presa em "avaliando"
+                Log.e("ConversationSession", "Falha na avaliação", e);
                 if (sid != sessionId) return;
-                String reason = e instanceof BackendClient.BackendException || e.getMessage() != null
-                        ? e.getMessage() : "Resposta inválida do servidor.";
+                String reason = e.getMessage() != null ? e.getMessage() : "Resposta inválida do servidor.";
                 setPhase(Phase.EVAL_FAILED, reason);
             }
         });
+    }
+
+    /** Monta o áudio do histórico em até 90 s; se demorar ou falhar, a avaliação segue sem ele. */
+    private File prepareConversationAudioWithTimeout() {
+        ExecutorService mixer = Executors.newSingleThreadExecutor(named("celpe-mix"));
+        Future<File> job = mixer.submit(this::prepareConversationAudio);
+        try {
+            return job.get(MIX_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        } catch (TimeoutException | ExecutionException | InterruptedException e) {
+            Log.w("ConversationSession", "Áudio do histórico não ficou pronto; avaliando sem ele.", e);
+            job.cancel(true);
+            conversationFile = null;
+            return null;
+        } finally {
+            mixer.shutdownNow();
+        }
     }
 
     /** Junta a voz do aluno e a do examinador em um .m4a pequeno; null se não foi possível. */
@@ -631,7 +696,7 @@ public final class ConversationSession {
             conversationFile = out;
             ConversationMixer.mixToAac(wavFile, modelFile, out);
             return out;
-        } catch (IOException | RuntimeException e) {
+        } catch (IOException | RuntimeException | OutOfMemoryError e) {
             Log.w("ConversationSession", "Não foi possível montar o áudio da conversa: " + e.getMessage());
             if (conversationFile != null && !conversationFile.delete()) conversationFile.deleteOnExit();
             conversationFile = null;

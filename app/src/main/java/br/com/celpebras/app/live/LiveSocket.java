@@ -33,8 +33,9 @@ public final class LiveSocket {
         String freshUrl() throws IOException;
     }
 
-    private static final int MAX_RECONNECTS = 5;
-    private static final long SETUP_TIMEOUT_MS = 15_000;
+    private static final int MAX_RESUME_TRIES = 1;   // tentativas de retomar a sessão com o handle
+    private static final int MAX_FRESH_TRIES = 3;    // depois disso, abre uma sessão nova do Gemini
+    private static final long SETUP_TIMEOUT_MS = 10_000;
     private static final long MAX_QUEUED_BYTES = 256 * 1024;
 
     private static final OkHttpClient HTTP = new OkHttpClient.Builder()
@@ -62,7 +63,8 @@ public final class LiveSocket {
     private boolean everReady;
     private boolean resuming;
     private int generation;
-    private int attempts;
+    private int resumeTries;
+    private int freshTries;
     private ScheduledFuture<?> setupTimeout;
 
     public LiveSocket(String url, JsonObject setup, String appKey, Listener listener) {
@@ -177,7 +179,8 @@ public final class LiveSocket {
                     synchronized (lock) {
                         ready = true;
                         everReady = true;
-                        attempts = 0;
+                        resumeTries = 0;
+                        freshTries = 0;
                         wasResumed = resuming;
                         cancelSetupTimeout();
                     }
@@ -202,8 +205,17 @@ public final class LiveSocket {
             if (gen != generation || closedByUser) return;
             ready = false;
             cancelSetupTimeout();
-            boolean canResume = everReady && resumeHandle != null && attempts < MAX_RECONNECTS;
-            if (!canResume) {
+            boolean canResume = everReady && resumeHandle != null && resumeTries < MAX_RESUME_TRIES;
+            if (canResume) {
+                resumeTries++;
+                delay = 400L;
+            } else if (everReady && freshTries < MAX_FRESH_TRIES) {
+                // a retomada não funcionou: abre uma sessão NOVA (o aplicativo reenvia o contexto da conversa)
+                resumeHandle = null;
+                freshTries++;
+                delay = 500L * freshTries;
+                android.util.Log.w("LiveSocket", "Retomada falhou (" + reason + "); abrindo sessão nova.");
+            } else {
                 generation++;
                 closedByUser = true;
                 WebSocket ws = socket;
@@ -213,8 +225,6 @@ public final class LiveSocket {
                 listener.onFailed(message);
                 return;
             }
-            attempts++;
-            delay = 400L * attempts;
         }
         listener.onReconnecting();
         try {
