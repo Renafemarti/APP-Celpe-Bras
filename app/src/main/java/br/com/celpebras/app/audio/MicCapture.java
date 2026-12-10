@@ -34,6 +34,18 @@ public final class MicCapture {
     private volatile float level;
     private volatile boolean muted;
     private volatile long bytesWritten;
+    private float gain = 1f;
+    private volatile EchoGuard echoGuard;
+    private long holdUntilMs;
+
+    /** Diz se o mic deve ser silenciado agora porque o alto-falante está tocando a voz do modelo. */
+    public interface EchoGuard {
+        boolean active();
+    }
+
+    public void setEchoGuard(EchoGuard guard) {
+        this.echoGuard = guard;
+    }
 
     public MicCapture(Listener listener) {
         this.listener = listener;
@@ -44,7 +56,10 @@ public final class MicCapture {
         if (minBuffer <= 0) throw new IOException("Este aparelho não suporta captura de áudio em 16 kHz.");
         int bufferSize = Math.max(minBuffer * 2, CHUNK_BYTES * 8);
 
-        record = create(MediaRecorder.AudioSource.VOICE_COMMUNICATION, bufferSize);
+        if (AppConfig.MIC_PREFER_RECOGNITION_SOURCE) {
+            record = create(MediaRecorder.AudioSource.VOICE_RECOGNITION, bufferSize);
+        }
+        if (record == null) record = create(MediaRecorder.AudioSource.VOICE_COMMUNICATION, bufferSize);
         if (record == null) record = create(MediaRecorder.AudioSource.MIC, bufferSize);
         if (record == null) throw new IOException("Não foi possível iniciar o microfone. Outro app pode estar usando.");
 
@@ -59,8 +74,9 @@ public final class MicCapture {
         }
         if (AutomaticGainControl.isAvailable()) {
             agc = AutomaticGainControl.create(session);
-            if (agc != null) agc.setEnabled(true);
+            if (agc != null) agc.setEnabled(AppConfig.MIC_HARDWARE_AGC);
         }
+        gain = 1f;
 
         final OutputStream out = new BufferedOutputStream(new FileOutputStream(pcmFile), 64 * 1024);
         running = true;
@@ -91,6 +107,14 @@ public final class MicCapture {
                     level = 0f;
                     continue;
                 }
+                EchoGuard guard = echoGuard;
+                long now = System.currentTimeMillis();
+                if (guard != null && guard.active()) holdUntilMs = now + AppConfig.MIC_ECHO_TAIL_MS;
+                if (now < holdUntilMs) {
+                    Arrays.fill(buffer, 0, read, (byte) 0);
+                } else if (AppConfig.MIC_DIGITAL_GAIN) {
+                    applyGain(buffer, read);
+                }
                 out.write(buffer, 0, read);
                 bytesWritten += read;
                 level = MicCaptureLevel.of(buffer, 0, read);
@@ -104,6 +128,33 @@ public final class MicCapture {
                 out.close();
             } catch (IOException ignored) {
             }
+        }
+    }
+
+    private void applyGain(byte[] b, int length) {
+        int n = length / 2;
+        if (n == 0) return;
+        double sum = 0;
+        int peak = 1;
+        for (int i = 0; i < n; i++) {
+            short s = (short) ((b[2 * i + 1] << 8) | (b[2 * i] & 0xff));
+            sum += (double) s * s;
+            peak = Math.max(peak, Math.abs((int) s));
+        }
+        float rms = (float) Math.sqrt(sum / n);
+        if (rms > AppConfig.MIC_NOISE_GATE_RMS) {
+            float desired = Math.min(AppConfig.MIC_MAX_GAIN, AppConfig.MIC_TARGET_RMS / rms);
+            desired = Math.min(desired, 30000f / peak); // não deixa estourar
+            desired = Math.max(1f, desired);
+            gain = desired < gain ? desired : gain + (desired - gain) * 0.1f;
+        }
+        if (gain <= 1.01f) return;
+        for (int i = 0; i < n; i++) {
+            short s = (short) ((b[2 * i + 1] << 8) | (b[2 * i] & 0xff));
+            int v = Math.round(s * gain);
+            v = Math.max(-32768, Math.min(32767, v));
+            b[2 * i] = (byte) (v & 0xff);
+            b[2 * i + 1] = (byte) ((v >> 8) & 0xff);
         }
     }
 

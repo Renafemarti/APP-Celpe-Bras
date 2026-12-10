@@ -63,7 +63,7 @@ public final class AudioRouter {
         if (target != null) audioManager.setCommunicationDevice(target);
     }
 
-    private boolean hasHeadset() {
+    public boolean hasHeadset() {
         for (AudioDeviceInfo d : audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
             int type = d.getType();
             if (type == AudioDeviceInfo.TYPE_WIRED_HEADSET

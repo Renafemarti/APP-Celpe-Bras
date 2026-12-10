@@ -481,8 +481,8 @@ public final class ConversationSession {
                 + "cumprimente; continue de onde parou. ");
         if (questionIndex > 0 && !qs.isEmpty() && questionIndex <= qs.size()) {
             sb.append("Estamos na ETAPA 2 (avaliação), ASSUNTO ").append(questionIndex).append(" de ").append(qs.size())
-              .append(". Este é o assunto, com o texto e as perguntas: ").append(qs.get(questionIndex - 1))
-              .append(" Não leia o texto de novo; retome a pergunta em andamento com uma frase curta. ");
+                    .append(". Este é o assunto, com o texto e as perguntas: ").append(qs.get(questionIndex - 1))
+                    .append(" Não leia o texto de novo; retome a pergunta em andamento com uma frase curta. ");
         } else {
             sb.append("Estamos na ETAPA 1 (conversa inicial). Faça a próxima pergunta aberta sobre o que o estudante "
                     + "estava contando. ");
@@ -528,6 +528,13 @@ public final class ConversationSession {
                 }
             });
             mic.setMuted(muted || paused);
+            if (AppConfig.MIC_MUTE_WHILE_MODEL_SPEAKS) {
+                mic.setEchoGuard(() -> {
+                    SpeakerPlayer sp = player;
+                    AudioRouter r = router;
+                    return sp != null && sp.isSpeaking() && (r == null || !r.hasHeadset());
+                });
+            }
             mic.start(pcmFile);
         } catch (SecurityException e) {
             teardownLive();
@@ -541,8 +548,8 @@ public final class ConversationSession {
         liveStartedAt = SystemClock.elapsedRealtime(); // o início da sessão
         stageStartedAt = SystemClock.elapsedRealtime(); // o início da etapa atual
         setPhase(Phase.LIVE, null);
-         // iniciar a contagem para a transição automática das etapas
-         startStageChecker();
+        // iniciar a contagem para a transição automática das etapas
+        startStageChecker();
         socket.sendText(config.kickoffText);
     }
 

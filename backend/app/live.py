@@ -39,6 +39,7 @@ def build_setup(settings: Settings) -> dict[str, Any]:
     if settings.live_silence_ms > 0:
         setup["realtimeInputConfig"] = {
             "automaticActivityDetection": {
+                "startOfSpeechSensitivity": "START_SENSITIVITY_LOW",
                 "endOfSpeechSensitivity": "END_SENSITIVITY_LOW",
                 "silenceDurationMs": settings.live_silence_ms,
             }
@@ -160,14 +161,14 @@ async def relay(websocket: WebSocket, settings: Settings) -> None:
         for task in done:
             exc = task.exception()
             if exc and not isinstance(exc, (WebSocketDisconnect, websockets.ConnectionClosed)):
-                    log.warning("relay encerrado por erro: %s", redact(repr(exc), settings.gemini_api_key))
+                log.warning("relay encerrado por erro: %s", redact(repr(exc), settings.gemini_api_key))
     finally:
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
         try:
             await upstream.close()
-        except Exception:
+        except Exception:  # noqa: BLE001
             pass
         if websocket.application_state == WebSocketState.CONNECTED:
             try:
