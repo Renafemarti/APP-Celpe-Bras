@@ -128,7 +128,10 @@ async def relay(websocket: WebSocket, settings: Settings) -> None:
     except Exception as exc:  # noqa: BLE001
         reason = redact(f"{type(exc).__name__}: {exc}", settings.gemini_api_key)[:120]
         log.warning("relay: falha ao conectar ao Gemini: %s", reason)
-        await websocket.close(code=1011, reason=f"Gemini: {reason}")
+        try:
+            await websocket.close(code=1011, reason=f"Gemini: {reason}")
+        except (RuntimeError, WebSocketDisconnect):
+            pass
         return
 
     async def app_to_gemini() -> None:
@@ -159,9 +162,15 @@ async def relay(websocket: WebSocket, settings: Settings) -> None:
             if exc and not isinstance(exc, (WebSocketDisconnect, websockets.ConnectionClosed)):
                 log.warning("relay encerrado por erro: %s", redact(repr(exc), settings.gemini_api_key))
     finally:
-        await upstream.close()
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        try:
+            await upstream.close()
+        except Exception:  # noqa: BLE001
+            pass
         if websocket.application_state == WebSocketState.CONNECTED:
             try:
                 await websocket.close()
-            except RuntimeError:
+            except (RuntimeError, WebSocketDisconnect):
                 pass
