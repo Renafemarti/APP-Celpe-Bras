@@ -48,6 +48,21 @@ public final class LiveProtocol {
         return root.toString();
     }
 
+    /** Resposta a uma chamada de função do modelo. */
+    public static String toolResponseMessage(String id, String name, JsonObject response) {
+        JsonObject call = new JsonObject();
+        if (id != null) call.addProperty("id", id);
+        call.addProperty("name", name);
+        call.add("response", response);
+        JsonArray calls = new JsonArray();
+        calls.add(call);
+        JsonObject toolResponse = new JsonObject();
+        toolResponse.add("functionResponses", calls);
+        JsonObject root = new JsonObject();
+        root.add("toolResponse", toolResponse);
+        return root.toString();
+    }
+
     public static String audioStreamEndMessage() {
         JsonObject realtime = new JsonObject();
         realtime.addProperty("audioStreamEnd", true);
@@ -75,6 +90,18 @@ public final class LiveProtocol {
             if (resumable && update.has("newHandle") && !update.get("newHandle").isJsonNull()) {
                 String handle = update.get("newHandle").getAsString();
                 if (!handle.isEmpty()) events.add(LiveEvent.text(LiveEvent.Type.RESUMPTION_HANDLE, handle));
+            }
+        }
+        if (root.has("toolCall") && root.get("toolCall").isJsonObject()) {
+            JsonObject toolCall = root.getAsJsonObject("toolCall");
+            if (toolCall.has("functionCalls") && toolCall.get("functionCalls").isJsonArray()) {
+                for (JsonElement element : toolCall.getAsJsonArray("functionCalls")) {
+                    if (!element.isJsonObject()) continue;
+                    JsonObject call = element.getAsJsonObject();
+                    String id = call.has("id") && !call.get("id").isJsonNull() ? call.get("id").getAsString() : null;
+                    String name = call.has("name") && !call.get("name").isJsonNull() ? call.get("name").getAsString() : "";
+                    events.add(LiveEvent.toolCall(id, name));
+                }
             }
         }
         if (root.has("goAway")) {

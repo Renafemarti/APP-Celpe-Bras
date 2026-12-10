@@ -28,6 +28,11 @@ public final class LiveSocket {
         void onFailed(String message);
     }
 
+    /** Entrega uma URL nova (com token temporário novo) para cada reconexão. */
+    public interface UrlProvider {
+        String freshUrl() throws IOException;
+    }
+
     private static final int MAX_RECONNECTS = 5;
     private static final long SETUP_TIMEOUT_MS = 15_000;
     private static final long MAX_QUEUED_BYTES = 256 * 1024;
@@ -38,7 +43,8 @@ public final class LiveSocket {
             .connectTimeout(15, TimeUnit.SECONDS)
             .build();
 
-    private final String url;
+    private volatile String url;
+    private final UrlProvider urlProvider;
     private final JsonObject setup;
     private final String appKey;
     private final Listener listener;
@@ -60,7 +66,16 @@ public final class LiveSocket {
     private ScheduledFuture<?> setupTimeout;
 
     public LiveSocket(String url, JsonObject setup, String appKey, Listener listener) {
+        this(url, null, setup, appKey, listener);
+    }
+
+    /**
+     * @param urlProvider usado nas reconexões: o Gemini derruba a conexão a cada ~10 min e o token temporário
+     *                    da primeira conexão não é confiável para reconectar; cada reconexão pede um novo.
+     */
+    public LiveSocket(String url, UrlProvider urlProvider, JsonObject setup, String appKey, Listener listener) {
         this.url = url;
+        this.urlProvider = urlProvider;
         this.setup = setup;
         this.appKey = appKey;
         this.listener = listener;
@@ -87,6 +102,22 @@ public final class LiveSocket {
                 }
                 drop(gen, -1, "O Gemini não respondeu à configuração da conversa (tempo esgotado).", true);
             }, SETUP_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        }
+        final boolean reconnecting;
+        synchronized (lock) {
+            reconnecting = everReady;
+        }
+        if (reconnecting && urlProvider != null) {
+            // reconexão: pede um token novo (roda na thread do timer, pode demorar alguns segundos)
+            try {
+                String fresh = urlProvider.freshUrl();
+                if (fresh != null && !fresh.isEmpty()) url = fresh;
+            } catch (IOException | RuntimeException e) {
+                android.util.Log.w("LiveSocket", "Não foi possível renovar o token; tentando com o anterior.", e);
+            }
+            synchronized (lock) {
+                if (gen != generation || closedByUser) return;
+            }
         }
         Request.Builder request = new Request.Builder().url(url);
         if (appKey != null && !appKey.isEmpty()) request.header("X-App-Key", appKey);
@@ -203,6 +234,11 @@ public final class LiveSocket {
     public void sendText(String text) {
         WebSocket ws = socket;
         if (ready && ws != null) ws.send(LiveProtocol.textMessage(text));
+    }
+
+    public void sendToolResponse(String id, String name, JsonObject response) {
+        WebSocket ws = socket;
+        if (ready && ws != null) ws.send(LiveProtocol.toolResponseMessage(id, name, response));
     }
 
     public void endAudioStream() {

@@ -35,6 +35,23 @@ public class LiveProtocolTest {
         assertTrue(LiveProtocol.audioStreamEndMessage().contains("audioStreamEnd"));
     }
 
+    @Test public void parseChamadaDeFuncaoEResposta() {
+        List<LiveEvent> e = LiveProtocol.parse(
+                "{\"toolCall\":{\"functionCalls\":[{\"id\":\"c1\",\"name\":\"proxima_pergunta\",\"args\":{}}]}}");
+        assertEquals(1, e.size());
+        assertEquals(LiveEvent.Type.TOOL_CALL, e.get(0).type);
+        assertEquals("c1", e.get(0).text);
+        assertEquals("proxima_pergunta", e.get(0).name);
+
+        JsonObject resp = new JsonObject();
+        resp.addProperty("fim", true);
+        JsonObject out = JsonParser.parseString(LiveProtocol.toolResponseMessage("c1", "proxima_pergunta", resp))
+                .getAsJsonObject().getAsJsonObject("toolResponse").getAsJsonArray("functionResponses")
+                .get(0).getAsJsonObject();
+        assertEquals("c1", out.get("id").getAsString());
+        assertTrue(out.getAsJsonObject("response").get("fim").getAsBoolean());
+    }
+
     @Test public void parseSetupComplete() {
         List<LiveEvent> e = LiveProtocol.parse("{\"setupComplete\":{}}");
         assertEquals(1, e.size());

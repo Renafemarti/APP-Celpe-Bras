@@ -19,6 +19,7 @@ def test_setup_tem_modelo_audio_transcricao_e_retomada(settings):
     assert setup["generationConfig"]["responseModalities"] == ["AUDIO"]
     assert "inputAudioTranscription" in setup and "outputAudioTranscription" in setup
     assert setup["sessionResumption"] == {}
+    assert setup["tools"][0]["functionDeclarations"][0]["name"] == "proxima_pergunta"
     prompt = setup["systemInstruction"]["parts"][0]["text"]
     assert "CELPE-Bras" in prompt
     assert "sotaque" in prompt and "peça com gentileza que ele repita" in prompt

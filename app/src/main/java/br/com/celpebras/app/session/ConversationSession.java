@@ -18,6 +18,9 @@ import br.com.celpebras.app.data.model.EvaluationReport;
 import br.com.celpebras.app.data.model.SessionConfig;
 import br.com.celpebras.app.live.LiveEvent;
 import br.com.celpebras.app.live.LiveSocket;
+import com.google.gson.JsonObject;
+import java.util.Collections;
+import java.util.List;
 import java.io.File;
 import java.io.IOException;
 import java.util.concurrent.ExecutorService;
@@ -68,6 +71,15 @@ public final class ConversationSession {
     private volatile long liveStartedAt;
     private volatile long stageStartedAt; //guarda o horário que etapa atual começou
     private volatile long frozenSeconds;
+    // etapa de avaliação: perguntas entregues pelo aplicativo, uma de cada vez
+    private volatile int questionIndex;        // 0 = ainda na etapa 1; 1..N = pergunta atual
+    private volatile long questionStartedAt;
+    private volatile boolean closing;          // última pergunta respondida: despedida e encerramento
+    private volatile boolean goodbyeStarted;
+    private static final long QUESTION_MAX_MS = 5 * 60 * 1000;     // tempo máximo por pergunta
+    private static final long QUESTION_MIN_MS = 10 * 1000;         // evita pular a pergunta sem o aluno responder
+    private static final long GOODBYE_FALLBACK_MS = 25 * 1000;
+    private static final String TOOL_NEXT_QUESTION = "proxima_pergunta";
     private volatile boolean muted;
     private volatile boolean paused;
     private volatile long pausedAt; // horário em que a pausa começou
@@ -106,6 +118,81 @@ public final class ConversationSession {
             }
         }*/
     }
+    private List<String> questions() {
+        SessionConfig c = config;
+        return c != null && c.questions != null ? c.questions : Collections.<String>emptyList();
+    }
+
+    /** O estudante passou do tempo da pergunta: o aplicativo manda o modelo seguir (ou encerrar). */
+    private void advanceByTimer() {
+        List<String> qs = questions();
+        LiveSocket s = socket;
+        if (s == null || !s.isReady()) return;
+        if (questionIndex < qs.size()) {
+            questionIndex++;
+            questionStartedAt = SystemClock.elapsedRealtime();
+            s.sendText("[Tempo da pergunta esgotado] Agradeça brevemente a resposta e apresente agora, mudando "
+                    + "totalmente de assunto, a PERGUNTA " + questionIndex + " de " + qs.size() + ": "
+                    + qs.get(questionIndex - 1));
+        } else {
+            startClosing();
+            s.sendText("[Tempo esgotado] Agradeça, diga que a avaliação terminou e despeça-se em até duas frases, "
+                    + "sem fazer novas perguntas.");
+        }
+    }
+
+    /** Modelo pediu a próxima pergunta (estudante terminou de responder). */
+    private void handleToolCall(String id, String name) {
+        LiveSocket s = socket;
+        if (s == null) return;
+        JsonObject response = new JsonObject();
+        List<String> qs = questions();
+        long now = SystemClock.elapsedRealtime();
+        if (!TOOL_NEXT_QUESTION.equals(name)) {
+            response.addProperty("erro", "Função desconhecida.");
+        } else if (conversationStage != ConversationStage.PROVOCATIVE_ELEMENTS || questionIndex == 0 || qs.isEmpty()) {
+            response.addProperty("resultado", "A etapa de avaliação ainda não começou. Continue a conversa inicial "
+                    + "e não chame esta função agora.");
+        } else if (closing) {
+            response.addProperty("fim", true);
+            response.addProperty("instrucao", "A avaliação já terminou. Apenas se despeça.");
+        } else if (now - questionStartedAt < QUESTION_MIN_MS) {
+            response.addProperty("resultado", "A pergunta acabou de ser apresentada. Deixe o estudante responder "
+                    + "antes de avançar.");
+        } else if (questionIndex < qs.size()) {
+            questionIndex++;
+            questionStartedAt = now;
+            response.addProperty("numero", questionIndex);
+            response.addProperty("total", qs.size());
+            response.addProperty("proxima_pergunta", qs.get(questionIndex - 1));
+            response.addProperty("instrucao", "Apresente esta pergunta agora. Mude completamente de assunto e não "
+                    + "volte ao tema anterior.");
+        } else {
+            startClosing();
+            response.addProperty("fim", true);
+            response.addProperty("instrucao", "Todas as perguntas foram respondidas. Agradeça, diga que a avaliação "
+                    + "terminou e despeça-se em até duas frases. Não faça novas perguntas.");
+        }
+        s.sendToolResponse(id, name, response);
+    }
+
+    /** Última pergunta respondida: deixa o agente se despedir e então encerra e avalia sozinho. */
+    private void startClosing() {
+        closing = true;
+        goodbyeStarted = false;
+        stageScheduler.schedule(() -> control.execute(this::finishAfterGoodbye),
+                GOODBYE_FALLBACK_MS, TimeUnit.MILLISECONDS);
+    }
+
+    private void finishAfterGoodbye() {
+        if (!closing || (phase != Phase.LIVE && phase != Phase.RECONNECTING)) return;
+        closing = false;
+        // espera a despedida terminar de tocar (no máximo 8 s) antes de encerrar
+        SpeakerPlayer p = player;
+        for (int i = 0; i < 40 && p != null && p.isSpeaking(); i++) sleep(200);
+        doFinish(null);
+    }
+
     //verificação da segunda etapa
     private boolean provocativeTimeFinished(){
         return conversationStage == ConversationStage.PROVOCATIVE_ELEMENTS
@@ -127,12 +214,21 @@ public final class ConversationSession {
         //a conversa sobre os elementos provocadores.
 
         // Envia a instrução somente se a conexão estiver ativa.
+        List<String> qs = questions();
         if (socket != null && socket.isReady()) {
-            socket.sendText(
-                    "A apresentação pessoal terminou. Avise o candidato "
-                            + "que esta etapa foi concluída e inicie a conversa "
-                            + "sobre os elementos provocadores."
-            );
+            if (qs.isEmpty()) {
+                socket.sendText(
+                        "A apresentação pessoal terminou. Avise o candidato "
+                                + "que esta etapa foi concluída e inicie a conversa "
+                                + "sobre os elementos provocadores."
+                );
+            } else {
+                questionIndex = 1;
+                questionStartedAt = SystemClock.elapsedRealtime();
+                socket.sendText("[ETAPA 2] A etapa 1 terminou. Avise o estudante, em uma frase, que a primeira etapa "
+                        + "acabou e que agora começa a avaliação, com " + qs.size() + " perguntas. Apresente agora a "
+                        + "PERGUNTA 1 de " + qs.size() + ": " + qs.get(0));
+            }
         }
     }
 
@@ -143,6 +239,11 @@ public final class ConversationSession {
             return;
         }
         //Verificar o termino da apresentação pessoal.
+        if (questionIndex > 0 && !closing && !questions().isEmpty()
+                && SystemClock.elapsedRealtime() - questionStartedAt >= QUESTION_MAX_MS) {
+            advanceByTimer();
+            return;
+        }
         if(introductionTimeFinished()){
             startProvocativeElements();
             return;
@@ -260,6 +361,7 @@ public final class ConversationSession {
         long delta = SystemClock.elapsedRealtime() - pausedAt;
         liveStartedAt += delta;   // o tempo parado não conta
         stageStartedAt += delta;
+        questionStartedAt += delta;
         paused = false;
         MicCapture m = mic;
         if (m != null) m.setMuted(muted);
@@ -297,6 +399,9 @@ public final class ConversationSession {
         transcript = new TranscriptBuffer();
         // Toda nova sessão começa pela etapa de apresentação pessoal.
         conversationStage = ConversationStage.INTRODUCTION;
+        questionIndex = 0;
+        closing = false;
+        goodbyeStarted = false;
         frozenSeconds = 0;
         callback.onTranscript("", "");
         setPhase(Phase.PREPARING, null);
@@ -321,7 +426,10 @@ public final class ConversationSession {
         }
 
         setPhase(Phase.CONNECTING, null);
-        socket = new LiveSocket(config.wsUrl, config.setup, config.isProxy() ? AppConfig.appKey() : null,
+        final boolean proxy = config.isProxy();
+        socket = new LiveSocket(config.wsUrl,
+                proxy ? null : () -> backend.fetchSession().wsUrl, // reconexão (a cada ~10 min): token novo
+                config.setup, proxy ? AppConfig.appKey() : null,
                 new LiveSocket.Listener() {
                     @Override
                     public void onSetupComplete(boolean resumed) {
@@ -393,6 +501,7 @@ public final class ConversationSession {
         switch (event.type) {
             case AUDIO:
                 if (paused) break; // pausado: a fala do agente é descartada
+                if (closing) goodbyeStarted = true;
                 SpeakerPlayer p = player;
                 if (p != null) p.play(event.audio);
                 ModelTrack track = modelTrack;
@@ -413,7 +522,13 @@ public final class ConversationSession {
                 transcript.addAgentFragment(event.text);
                 publishTranscript();
                 break;
+            case TOOL_CALL:
+                final String callId = event.text;
+                final String callName = event.name;
+                control.execute(() -> handleToolCall(callId, callName));
+                break;
             case TURN_COMPLETE:
+                if (closing && goodbyeStarted) control.execute(this::finishAfterGoodbye);
                 transcript.turnComplete();
                 break;
             default:
@@ -506,7 +621,8 @@ public final class ConversationSession {
             }
         });
     }
-    
+
+    /** Junta a voz do aluno e a do examinador em um .m4a pequeno; null se não foi possível. */
     private File prepareConversationAudio() {
         if (conversationFile != null && conversationFile.exists()) return conversationFile;
         if (wavFile == null || !wavFile.exists() || modelFile == null || !modelFile.exists()) return null;

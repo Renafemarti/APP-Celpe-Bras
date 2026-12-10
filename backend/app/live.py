@@ -13,7 +13,7 @@ from starlette.websockets import WebSocketDisconnect, WebSocketState
 
 from .config import Settings
 from .errors import ApiError, redact
-from .prompts import INTERLOCUTOR_PROMPT, KICKOFF_TEXT
+from .prompts import INTERLOCUTOR_PROMPT, KICKOFF_TEXT, PROVOCATIVE_QUESTIONS, PROXIMA_PERGUNTA_FUNCTION
 
 log = logging.getLogger("celpe.live")
 
@@ -30,6 +30,7 @@ def build_setup(settings: Settings) -> dict[str, Any]:
         "outputAudioTranscription": {},
         "sessionResumption": {},
         "contextWindowCompression": {"slidingWindow": {}},
+        "tools": [{"functionDeclarations": [PROXIMA_PERGUNTA_FUNCTION]}],
     }
     if settings.live_input_langs:
         #evitar ficar trocando os idiomas na hora da transcrição
@@ -107,6 +108,7 @@ def build_session(settings: Settings, client: httpx.Client, request_scheme: str,
         "setup": build_setup(settings),
         "kickoff_text": KICKOFF_TEXT,
         "goal_minutes": settings.goal_minutes,
+        "questions": list(PROVOCATIVE_QUESTIONS),
     }
     if settings.live_transport == "proxy":
         if not settings.gemini_api_key:
