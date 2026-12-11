@@ -1,33 +1,197 @@
 <?xml version="1.0" encoding="utf-8"?>
 
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@color/tela_fundo">
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingTop="12dp" android:paddingBottom="10dp">
-        <ImageButton android:id="@+id/btnVoltar" android:layout_width="40dp" android:layout_height="40dp" android:background="?attr/selectableItemBackgroundBorderless" android:src="@android:drawable/ic_media_previous" android:contentDescription="Voltar" android:tint="@color/azul_escuro"/>
-        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:paddingStart="8dp">
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Conversa com IA" android:textColor="@color/azul_escuro" android:textStyle="bold" android:textSize="17sp"/>
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Prática oral" android:textColor="@color/cinza_texto" android:textSize="12sp"/>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/tela_fundo"
+    android:backgroundTint="#FAF8F6"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="85dp"
+        android:gravity="center_vertical"
+        android:paddingStart="16dp"
+        android:paddingTop="12dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="10dp">
+
+        <ImageButton
+            android:id="@+id/btnVoltar"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Voltar"
+            android:src="@android:drawable/ic_media_previous"
+            android:tint="@color/azul_escuro" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:paddingStart="8dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Conversa com IA"
+                android:textColor="@color/azul_escuro"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Prática oral"
+                android:textColor="@color/cinza_texto"
+                android:textSize="12sp" />
         </LinearLayout>
-        <TextView android:id="@+id/tvLibrasAtivada" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="◉ Libras ativada" android:textColor="@color/azul_escuro" android:textSize="11sp" android:padding="8dp" android:background="@drawable/bg_chip"/>
-        <Switch android:id="@+id/switchLibras" android:layout_width="wrap_content" android:layout_height="wrap_content" android:checked="true" android:contentDescription="Ativar Libras" android:showText="false"/>
+
+        <TextView
+            android:id="@+id/tvLibrasAtivada"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_chip"
+            android:padding="8dp"
+            android:text="◉ Libras ativada"
+            android:textColor="@color/azul_escuro"
+            android:textSize="11sp" />
+
+        <Switch
+            android:id="@+id/switchLibras"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="#F9F9FA"
+            android:checked="true"
+            android:contentDescription="Ativar Libras"
+            android:showText="false" />
     </LinearLayout>
-    <ScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:fillViewport="true">
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingBottom="12dp">
-            <FrameLayout android:layout_width="match_parent" android:layout_height="190dp" android:background="@drawable/bg_mascote" android:clipToOutline="true">
-                <ImageView android:id="@+id/imgAgenteIA" android:layout_width="match_parent" android:layout_height="match_parent" android:padding="32dp" android:scaleType="centerInside" android:src="@android:drawable/ic_menu_myplaces" android:contentDescription="Agente de IA"/>
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="bottom|start" android:layout_margin="8dp" android:text="♟ Agente de Libras" android:textColor="@android:color/white" android:textSize="11sp" android:padding="7dp" android:background="@drawable/bg_tag_azul"/>
-                <ImageButton android:id="@+id/btnExpandirAgente" android:layout_width="36dp" android:layout_height="36dp" android:layout_gravity="bottom|end" android:layout_margin="8dp" android:background="@drawable/bg_botao_transparente" android:src="@android:drawable/ic_menu_crop" android:contentDescription="Expandir agente" android:tint="@android:color/white"/>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="12dp">
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="190dp"
+                android:background="@drawable/bg_mascote"
+                android:clipToOutline="true">
+
+                <ImageView
+                    android:id="@+id/imgAgenteIA"
+                    android:layout_width="match_parent"
+                    android:layout_height="231dp"
+                    android:contentDescription="Agente de IA"
+                    android:padding="32dp"
+                    android:scaleType="centerInside"
+                    android:src="@android:drawable/ic_menu_myplaces" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="bottom|start"
+                    android:layout_margin="8dp"
+                    android:background="@drawable/bg_tag_azul"
+                    android:padding="7dp"
+                    android:text="♟ Agente de Libras"
+                    android:textColor="@android:color/white"
+                    android:textSize="11sp" />
+
+                <ImageButton
+                    android:id="@+id/btnExpandirAgente"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:layout_gravity="bottom|end"
+                    android:layout_margin="8dp"
+                    android:background="@drawable/bg_botao_transparente"
+                    android:contentDescription="Expandir agente"
+                    android:src="@android:drawable/ic_menu_crop"
+                    android:tint="@android:color/white" />
             </FrameLayout>
-            <LinearLayout android:id="@+id/cardMensagemAgente" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="horizontal" android:gravity="center_vertical" android:padding="13dp" android:background="@drawable/bg_card">
-                <TextView android:layout_width="38dp" android:layout_height="38dp" android:gravity="center" android:text="◖))" android:textColor="@color/azul" android:textSize="18sp" android:background="@drawable/bg_icone"/>
-                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:paddingStart="10dp">
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="AGENTE DE IA" android:textColor="@color/azul_escuro" android:textStyle="bold" android:textSize="11sp"/>
-                    <TextView android:id="@+id/tvMensagemAgente" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Olá! Sobre o que vamos conversar hoje?" android:textColor="@color/cinza_texto" android:textSize="13sp" android:layout_marginTop="3dp"/>
+
+            <LinearLayout
+                android:id="@+id/cardMensagemAgente"
+                android:layout_width="match_parent"
+                android:layout_height="189dp"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_card"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="13dp">
+
+                <TextView
+                    android:layout_width="38dp"
+                    android:layout_height="38dp"
+                    android:background="@drawable/bg_icone"
+                    android:gravity="center"
+                    android:text="◖))"
+                    android:textColor="@color/azul"
+                    android:textSize="18sp" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="96dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical"
+                    android:paddingStart="10dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="AGENTE DE IA"
+                        android:textColor="@color/azul_escuro"
+                        android:textSize="18sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvMensagemAgente"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:text="Olá! Sobre o que vamos conversar hoje?"
+                        android:textColor="@color/cinza_texto"
+                        android:textSize="16sp" />
                 </LinearLayout>
             </LinearLayout>
 
-            <LinearLayout android:id="@+id/cardStatusAudio" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="9dp" android:gravity="center" android:orientation="vertical" android:padding="10dp" android:background="@drawable/bg_card">
-                <TextView android:id="@+id/tvSpeechState" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="▂▄▆█▆▄▂▅▇█▇▅" android:textColor="@color/azul" android:textSize="26sp" android:letterSpacing="0.08"/>
-                <TextView android:id="@+id/tvStatusConversa" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Seja claro e fale no seu ritmo." android:textColor="@color/cinza_texto" android:textSize="11sp" android:visibility="gone"/>
+            <LinearLayout
+                android:id="@+id/cardStatusAudio"
+                android:layout_width="match_parent"
+                android:layout_height="73dp"
+                android:layout_marginTop="9dp"
+                android:background="@drawable/bg_card"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:padding="10dp">
+
+                <TextView
+                    android:id="@+id/tvSpeechState"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.08"
+                    android:text="▂▄▆█▆▄▂▅▇█▇▅"
+                    android:textColor="@color/azul"
+                    android:textSize="26sp" />
+
+                <TextView
+                    android:id="@+id/tvStatusConversa"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Seja claro e fale no seu ritmo."
+                    android:textColor="@color/cinza_texto"
+                    android:textSize="11sp"
+                    android:visibility="gone" />
             </LinearLayout>
 
             <LinearLayout
@@ -98,9 +262,44 @@
                     android:layout_height="1dp" />
             </LinearLayout>
 
-            <Button android:id="@+id/btnComecarFalar" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="10dp" android:text="🎙 Começar a falar" android:textAllCaps="false" android:textColor="@android:color/white" android:background="@drawable/bg_botao_azul"/>
-            <Button android:id="@+id/btnPararFalar" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="10dp" android:text="■ Parar de falar" android:textAllCaps="false" android:textColor="@android:color/white" android:background="@drawable/bg_botao_azul" android:visibility="gone"/>
+            <Button
+                android:id="@+id/btnComecarFalar"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_botao_azul"
+                android:text="🎙 Começar a falar"
+                android:textAllCaps="false"
+                android:textColor="@android:color/white" />
+
+            <Button
+                android:id="@+id/buttonEncerrar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:backgroundTint="#FF9800"
+                android:text="Encerrar conversa" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="62dp"
+                android:orientation="vertical">
+
+                <include
+                    layout="@layout/view_bottom_nav"
+                    android:layout_width="match_parent" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/btnPararFalar"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_botao_azul"
+                android:text="■ Parar de falar"
+                android:textAllCaps="false"
+                android:textColor="@android:color/white"
+                android:visibility="gone" />
         </LinearLayout>
     </ScrollView>
-    <include layout="@layout/view_bottom_nav"/>
+
 </LinearLayout>
