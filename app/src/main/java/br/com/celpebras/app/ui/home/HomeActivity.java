@@ -4,40 +4,73 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Toast;
-import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.app.AppCompatDelegate;
 import br.com.celpebras.app.R;
-import br.com.celpebras.app.ui.SystemBars;
+import br.com.celpebras.app.ui.HistoryActivity;
+import br.com.celpebras.app.ui.ProfileActivity;
 import br.com.celpebras.app.ui.conversation.ConversationActivity;
-import br.com.celpebras.app.ui.result.ResultActivity;
 import com.google.android.material.button.MaterialButton;
 
 public final class HomeActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        EdgeToEdge.enable(this);
+        AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_home);
-        SystemBars.applyPadding(findViewById(R.id.root));
 
         MaterialButton btnStartOral = findViewById(R.id.btnStartOral);
-        btnStartOral.setOnClickListener(v -> {
-            startActivity(new Intent(this, ConversationActivity.class));
-        });
+        if (btnStartOral != null) {
+            btnStartOral.setOnClickListener(v -> {
+                Toast.makeText(this, "Iniciando simulação oral...", Toast.LENGTH_SHORT).show();
+                startActivity(ConversationActivity.intent(this, true));
+            });
+        }
 
-        View navHome = findViewById(R.id.navHome);
+        MaterialButton btnStartSimulation = findViewById(R.id.btnStartSimulation);
+        if (btnStartSimulation != null) {
+            btnStartSimulation.setOnClickListener(v -> {
+                Toast.makeText(this, "Iniciando simulação oficial...", Toast.LENGTH_SHORT).show();
+                startActivity(ConversationActivity.intent(this, true));
+            });
+        }
+
+        MaterialButton btnHistory = findViewById(R.id.btnHistory);
+        if (btnHistory != null) {
+            btnHistory.setOnClickListener(v -> {
+                Toast.makeText(this, "Abrindo histórico de práticas...", Toast.LENGTH_SHORT).show();
+                startActivity(new Intent(this, HistoryActivity.class));
+            });
+        }
+
+        MaterialButton btnProfile = findViewById(R.id.btnProfile);
+        if (btnProfile != null) {
+            btnProfile.setOnClickListener(v -> {
+                Toast.makeText(this, "Abrindo perfil...", Toast.LENGTH_SHORT).show();
+                startActivity(new Intent(this, ProfileActivity.class));
+            });
+        }
+
+        View navInicio = findViewById(R.id.navInicio);
         View navOral = findViewById(R.id.navOral);
         View navFeedback = findViewById(R.id.navFeedback);
 
-        navHome.setOnClickListener(v -> {
-            // Já está na home
-        });
-        navOral.setOnClickListener(v -> {
-            startActivity(new Intent(this, ConversationActivity.class));
-        });
-        navFeedback.setOnClickListener(v -> {
-            Toast.makeText(this, "Complete uma prática oral para ver o feedback.", Toast.LENGTH_SHORT).show();
-        });
+        if (navInicio != null) {
+            navInicio.setOnClickListener(v -> {
+                Toast.makeText(this, "Você já está na página inicial.", Toast.LENGTH_SHORT).show();
+            });
+        }
+        if (navOral != null) {
+            navOral.setOnClickListener(v -> {
+                Toast.makeText(this, "Abrindo prática oral...", Toast.LENGTH_SHORT).show();
+                startActivity(ConversationActivity.intent(this, true));
+            });
+        }
+        if (navFeedback != null) {
+            navFeedback.setOnClickListener(v -> {
+                Toast.makeText(this, "Complete uma prática oral para ver o feedback.", Toast.LENGTH_SHORT).show();
+            });
+        }
     }
 }

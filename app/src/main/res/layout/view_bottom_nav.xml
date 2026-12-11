@@ -1,34 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="64dp"
-    android:background="@color/white"
-    android:elevation="8dp"
+    android:layout_height="62dp"
+    android:orientation="horizontal"
     android:gravity="center"
-    android:orientation="horizontal">
+    android:background="@android:color/white"
+    android:elevation="8dp">
 
     <LinearLayout
-        android:id="@+id/navHome"
+        android:id="@+id/navInicio"
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
-        android:background="?attr/selectableItemBackground"
         android:gravity="center"
         android:orientation="vertical">
 
         <ImageView
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:contentDescription="@string/nav_home"
-            android:src="@drawable/ic_nav_home" />
+            android:id="@+id/imageView"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:srcCompat="@drawable/ic_nav_home" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:text="@string/nav_home"
-            android:textColor="@color/navy"
-            android:textSize="12sp" />
+            android:text="Início"
+            android:textColor="@color/azul_escuro"
+            android:textSize="10sp" />
     </LinearLayout>
 
     <LinearLayout
@@ -36,23 +35,21 @@
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
-        android:background="?attr/selectableItemBackground"
         android:gravity="center"
         android:orientation="vertical">
 
         <ImageView
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:contentDescription="@string/nav_oral"
-            android:src="@drawable/ic_nav_mic" />
+            android:id="@+id/imageView3"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:srcCompat="@drawable/ic_nav_mic" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:text="@string/nav_oral"
-            android:textColor="@color/navy"
-            android:textSize="12sp" />
+            android:text="Oral"
+            android:textColor="@color/azul_escuro"
+            android:textSize="10sp" />
     </LinearLayout>
 
     <LinearLayout
@@ -60,22 +57,20 @@
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
-        android:background="?attr/selectableItemBackground"
         android:gravity="center"
         android:orientation="vertical">
 
         <ImageView
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:contentDescription="@string/nav_feedback"
-            android:src="@drawable/ic_nav_feedback" />
+            android:id="@+id/imageView2"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:srcCompat="@drawable/ic_nav_feedback" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:text="@string/nav_feedback"
-            android:textColor="@color/navy"
-            android:textSize="12sp" />
+            android:text="Feedback"
+            android:textColor="@color/azul_escuro"
+            android:textSize="10sp" />
     </LinearLayout>
 </LinearLayout>

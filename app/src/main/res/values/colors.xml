@@ -14,4 +14,10 @@
     <color name="white">#FFFFFF</color>
     <color name="disabled_bg">#BFC3E0</color>
     <color name="disabled_text">#566086</color>
+    <color name="green">#00AC8E</color>
+    <color name="tela_fundo">#FFFFFF</color>
+    <color name="azul_escuro">#0F145A</color>
+    <color name="azul">#02228B</color>
+    <color name="azul_claro">#D3E5F7</color>
+    <color name="cinza_texto">#566086</color>
 </resources>
