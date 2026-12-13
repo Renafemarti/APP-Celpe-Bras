@@ -61,6 +61,9 @@ public final class ConversationActivity extends AppCompatActivity {
     private MaterialButton btnMute;
     private MaterialButton btnPause;
     private View controls;
+    private View micCard;
+    private MicLevelView micLevel;
+    private TextView tvMicLabel;
     private LibrasOverlay libras;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -97,6 +100,9 @@ public final class ConversationActivity extends AppCompatActivity {
         btnMute = findViewById(R.id.btnMute);
         btnPause = findViewById(R.id.btnPause);
         controls = findViewById(R.id.controls);
+        micCard = findViewById(R.id.micCard);
+        micLevel = findViewById(R.id.micLevel);
+        tvMicLabel = findViewById(R.id.tvMicLabel);
 
         libras = new LibrasOverlay(this);
         viewModel = new ViewModelProvider(this).get(ConversationViewModel.class);
@@ -320,6 +326,9 @@ public final class ConversationActivity extends AppCompatActivity {
         boolean paused = live && viewModel.isPaused();
         boolean muted = live && viewModel.isMuted();
         controls.setVisibility(live ? View.VISIBLE : View.GONE);
+        if (micCard != null) micCard.setVisibility(live ? View.VISIBLE : View.GONE);
+        if (micLevel != null) micLevel.setMuted(muted || paused);
+        if (tvMicLabel != null) tvMicLabel.setText(muted ? R.string.mic_label_muted : R.string.mic_label);
         btnMute.setText(muted ? R.string.ctl_unmute : R.string.ctl_mute);
         btnPause.setText(paused ? R.string.ctl_resume : R.string.ctl_pause);
         btnMute.setEnabled(!paused);
@@ -336,7 +345,7 @@ public final class ConversationActivity extends AppCompatActivity {
             tvStatus.setText(text);
             tvStatus.setTextColor(ContextCompat.getColor(this, R.color.text_secondary));
         }
-        
+
         tvStatus.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE);
         progress.setVisibility(showProgress ? View.VISIBLE : View.GONE);
         btnDiscard.setVisibility(discardVisible ? View.VISIBLE : View.GONE);
@@ -359,6 +368,7 @@ public final class ConversationActivity extends AppCompatActivity {
         tvTimer.setText(elapsed >= goal * 60L
                 ? getString(R.string.timer_goal_reached, clock, goal)
                 : getString(R.string.timer_format, clock, goal));
-        orb.setLevel(phase == Phase.LIVE ? viewModel.getLevel() : 0f);
+        orb.setLevel(phase == Phase.LIVE ? viewModel.getOutputLevel() : 0f);
+        if (micLevel != null) micLevel.setLevel(phase == Phase.LIVE ? viewModel.getInputLevel() : 0f);
     }
 }

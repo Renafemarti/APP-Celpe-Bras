@@ -1,53 +1,131 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<style>
-  html,body{margin:0;height:100%;background:#fff;overflow:hidden}
-  #vp{position:absolute;inset:0}
-  #vp>div,#vp canvas{width:100%!important;height:100%!important}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+  <style>
+    html,body{margin:0;height:100%;background:#fff;overflow:hidden}
+    #vp{position:absolute;top:0;left:0;right:0;bottom:0}
+    #vp canvas{width:100%!important;height:100%!important}
+  </style>
 </head>
 <body>
 <div id="vp"></div>
-<script src="vlibras-player.min.js"></script>
+<script src="vlibras/UnityLoader.js"></script>
 <script>
-(function () {
-  var Ctor = VLibras.VLibrasPlayer || VLibras.default || VLibras.Player;
-  var queue = [], ready = false, inflight = false, sawPlaying = false, deadline = 0, hold = 0;
-  var player = new Ctor({ targetPath: 'vlibras', onLoad: function () { ready = true; notify('ready'); } });
-  player.load(document.getElementById('vp'));
+  (function () {
+    var TRANSLATE_URL = 'https://traducao2.vlibras.gov.br/translate';
+    var SPEED = 1.6;
+    var queue = [], ready = false, inflight = false, sawPlaying = false;
+    var deadline = 0, hold = 0, generation = 0, unity = null, fallback = null;
 
-  function notify(s) { try { Android.onState(s); } catch (e) {} }
-  function done() { inflight = false; hold = Date.now() + 250; }
-  try { player.on('translation:error', function () { done(); }); } catch (e) {}
-
-  setInterval(function () {
-    if (!ready) return;
-    var st = String(player.getStatus());
-    if (inflight) {
-      if (st === 'playing') sawPlaying = true;
-      if ((sawPlaying && st !== 'playing') || Date.now() > deadline) done();
-      return;
+    function notify(s) { try { Android.onState(String(s)); } catch (e) {} }
+    function markReady() {
+      if (ready) return;
+      ready = true;
+      applySpeed();
+      notify('ready');
     }
-    if (!queue.length || Date.now() < hold) return;
-    var s = queue.shift();
-    inflight = true; sawPlaying = false; deadline = Date.now() + 25000;
-    try { player.translate(s); } catch (e) { done(); }
-  }, 250);
+    function applySpeed() {
+      try { if (unity) unity.SendMessage('PlayerManager', 'setSlider', SPEED); } catch (e) {}
+    }
+    function done() { inflight = false; hold = Date.now() + 60; }
 
-  window.librasSay = function (text) {
-    String(text).split(/(?<=[.!?…])\s+/).forEach(function (p) {
-      p = p.trim(); if (p.length > 1) queue.push(p);
+    window.onerror = function (msg) { notify('error:' + msg); };
+    window.addEventListener('unhandledrejection', function (e) {
+      notify('error:' + ((e.reason && e.reason.message) || e.reason));
     });
-  };
-  window.librasStop = function () {
-    queue.length = 0;
-    try { if (ready) player.stop(); } catch (e) {}
-    inflight = false;
-  };
-})();
+
+    window.onLoadPlayer = function () { markReady(); };
+    window.GetAvatar = function () {};
+    window.onProgress = function () {};
+    window.onCounterGloss = function () {};
+    window.onFinishWelcome = function () {};
+    window.onError = function (e) { notify('error:' + e); };
+    window.onPlayingStateChange = function (st) {
+      var v = String(st).toLowerCase();
+      var playing = v === 'true' || v === '1' || v === 'playing';
+      if (playing) sawPlaying = true;
+      else if (inflight && sawPlaying) done();
+    };
+
+    try {
+      unity = UnityLoader.instantiate('vp', 'vlibras/playerweb.json', {
+        onProgress: function (inst, p) {
+          if (typeof p === 'number') notify('progress:' + Math.round(p * 100));
+          if (p === 1 && !fallback) fallback = setTimeout(markReady, 4000);
+        }
+      });
+    } catch (e) {
+      notify('error:' + e.message);
+    }
+
+    function translate(text, cb) {
+      fetch(TRANSLATE_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: text })
+      }).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.text();
+      }).then(function (t) {
+        var g = t;
+        try {
+          var j = JSON.parse(t);
+          if (typeof j === 'string') g = j;
+          else if (j && (j.gloss || j.glosa || j.translation)) g = j.gloss || j.glosa || j.translation;
+        } catch (e) {}
+        cb(String(g || '').trim());
+      }).catch(function (e) {
+        notify('warn:traducao ' + e.message);
+        cb('');
+      });
+    }
+
+    function prefetch() {
+      for (var i = 0; i < Math.min(queue.length, 2); i++) {
+        (function (item) {
+          if (item.fetching || item.gloss !== null) return;
+          item.fetching = true;
+          var gen = generation;
+          translate(item.text, function (gloss) {
+            if (gen !== generation) return;
+            item.gloss = gloss;
+          });
+        })(queue[i]);
+      }
+    }
+
+    setInterval(function () {
+      if (!ready || !unity) return;
+      prefetch();
+      if (inflight) { if (Date.now() > deadline) done(); return; }
+      if (!queue.length || Date.now() < hold) return;
+      var item = queue[0];
+      if (item.gloss === null) return;
+      queue.shift();
+      if (!item.gloss) return;
+      var words = item.gloss.split(/\s+/).length;
+      inflight = true;
+      sawPlaying = false;
+      deadline = Date.now() + Math.min(20000, Math.max(2500, words * 1000 / SPEED));
+      try { unity.SendMessage('PlayerManager', 'playNow', item.gloss); }
+      catch (e) { notify('error:' + e.message); done(); }
+    }, 100);
+
+    window.librasSay = function (text) {
+      String(text).split(/(?<=[.!?…])\s+/).forEach(function (p) {
+        p = p.trim();
+        if (p.length > 1) queue.push({ text: p, gloss: null, fetching: false });
+      });
+    };
+    window.librasStop = function () {
+      queue.length = 0;
+      generation++;
+      try { if (ready && unity) unity.SendMessage('PlayerManager', 'stopAll'); } catch (e) {}
+      inflight = false;
+    };
+  })();
 </script>
 </body>
 </html>

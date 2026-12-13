@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mic_label">Seu microfone</string>
+    <string name="mic_label_muted">Microfone mudo</string>
+    <string name="libras_progress">Carregando intérprete de Libras… %1$d%%</string>
+</resources>

@@ -109,7 +109,7 @@ public final class ConversationViewModel extends AndroidViewModel {
 
     public void toggleMute() {
         session.setMuted(!session.isMuted());
-        state.postValue(state.getValue()); // redesenha os botões
+        state.postValue(state.getValue());
     }
 
     public void togglePause() {
@@ -127,6 +127,14 @@ public final class ConversationViewModel extends AndroidViewModel {
 
     public float getLevel() {
         return Math.max(session.getInputLevel(), session.getOutputLevel());
+    }
+
+    public float getInputLevel() {
+        return session.getInputLevel();
+    }
+
+    public float getOutputLevel() {
+        return session.getOutputLevel();
     }
 
     @Override

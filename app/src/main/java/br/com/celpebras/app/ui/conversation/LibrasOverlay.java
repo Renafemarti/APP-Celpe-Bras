@@ -4,16 +4,17 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
-import android.graphics.Outline;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Looper;
-import android.view.Gravity;
+import android.util.Log;
 import android.view.View;
-import android.view.ViewGroup;
-import android.view.ViewOutlineProvider;
+import android.webkit.ConsoleMessage;
 import android.webkit.JavascriptInterface;
+import android.webkit.JsResult;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -22,17 +23,18 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 import androidx.core.content.ContextCompat;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowInsetsCompat;
 import androidx.webkit.WebViewAssetLoader;
+import br.com.celpebras.app.BuildConfig;
 import br.com.celpebras.app.R;
 import com.google.android.material.button.MaterialButton;
 import org.json.JSONObject;
 
 final class LibrasOverlay {
+    private static final String TAG = "Libras";
     private static final String PREFS = "libras";
     private static final String KEY_ENABLED = "enabled";
-    private static final long SETTLE_MS = 1200;
+    private static final long SETTLE_MS = 400;
+    private static final long LOAD_TIMEOUT_MS = 90_000;
 
     private final Activity activity;
     private final SharedPreferences prefs;
@@ -47,72 +49,26 @@ final class LibrasOverlay {
     private String signedText = "";
 
     private final Runnable flush = this::flushNow;
+    private final Runnable loadTimeout;
 
     LibrasOverlay(Activity activity) {
         this.activity = activity;
+        this.loadTimeout = () -> {
+            if (!pageReady) showStatus(this.activity.getString(R.string.libras_unavailable));
+        };
         this.prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        float d = activity.getResources().getDisplayMetrics().density;
+        this.panel = activity.findViewById(R.id.librasPanel);
+        this.status = activity.findViewById(R.id.tvLibrasStatus);
+        this.toggle = activity.findViewById(R.id.btnLibras);
+        if (panel == null || status == null || toggle == null) return;
 
-        FrameLayout host = new FrameLayout(activity);
-        host.setClipChildren(false);
-
-        panel = new FrameLayout(activity);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Color.WHITE);
-        bg.setCornerRadius(16 * d);
-        bg.setStroke((int) (1 * d), ContextCompat.getColor(activity, R.color.primary));
-        panel.setBackground(bg);
-        panel.setElevation(8 * d);
-        panel.setClipToOutline(true);
-        panel.setOutlineProvider(new ViewOutlineProvider() {
-            @Override
-            public void getOutline(View v, Outline o) {
-                o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), 16 * d);
-            }
-        });
-        panel.setVisibility(View.GONE);
-        status = new TextView(activity);
-        status.setText(R.string.libras_loading);
-        status.setGravity(Gravity.CENTER);
-        status.setTextSize(13);
-        status.setPadding((int) (12 * d), 0, (int) (12 * d), 0);
-        status.setTextColor(ContextCompat.getColor(activity, R.color.text_secondary));
-        panel.addView(status, new FrameLayout.LayoutParams(-1, -1));
-
-        FrameLayout.LayoutParams panelLp = new FrameLayout.LayoutParams((int) (170 * d), (int) (230 * d));
-        panelLp.gravity = Gravity.TOP | Gravity.END;
-        panelLp.topMargin = (int) (44 * d);
-        host.addView(panel, panelLp);
-
-        toggle = new MaterialButton(activity, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
-        toggle.setText(R.string.libras_toggle);
-        toggle.setAllCaps(false);
-        toggle.setCheckable(false);
-        toggle.setMinHeight(0);
-        toggle.setMinimumHeight(0);
-        toggle.setInsetTop(0);
-        toggle.setInsetBottom(0);
-        toggle.setPadding((int) (12 * d), (int) (6 * d), (int) (12 * d), (int) (6 * d));
-        toggle.setElevation(10 * d);
-        FrameLayout.LayoutParams btnLp = new FrameLayout.LayoutParams(-2, (int) (36 * d));
-        btnLp.gravity = Gravity.TOP | Gravity.END;
-        host.addView(toggle, btnLp);
         toggle.setOnClickListener(v -> setEnabled(!enabled, true));
-
-        FrameLayout.LayoutParams hostLp = new FrameLayout.LayoutParams(-2, -2);
-        hostLp.gravity = Gravity.TOP | Gravity.END;
-        hostLp.setMarginEnd((int) (12 * d));
-        ((ViewGroup) activity.findViewById(android.R.id.content)).addView(host, hostLp);
-
-        ViewCompat.setOnApplyWindowInsetsListener(host, (v, insets) -> {
-            int top = insets.getInsets(WindowInsetsCompat.Type.systemBars()).top;
-            ((ViewGroup.MarginLayoutParams) v.getLayoutParams()).topMargin = top + (int) (10 * d);
-            v.requestLayout();
-            return insets;
-        });
-
         enabled = prefs.getBoolean(KEY_ENABLED, false);
         applyState();
+    }
+
+    private boolean available() {
+        return panel != null && status != null && toggle != null;
     }
 
     private void setEnabled(boolean value, boolean persist) {
@@ -132,9 +88,9 @@ final class LibrasOverlay {
     private void applyState() {
         toggle.setContentDescription(activity.getString(enabled ? R.string.libras_toggle_on_desc : R.string.libras_toggle_off_desc));
         int primary = ContextCompat.getColor(activity, R.color.primary);
-        toggle.setBackgroundTintList(android.content.res.ColorStateList.valueOf(enabled ? primary : Color.WHITE));
+        toggle.setBackgroundTintList(ColorStateList.valueOf(enabled ? primary : Color.WHITE));
         toggle.setTextColor(enabled ? Color.WHITE : primary);
-        toggle.setStrokeColor(android.content.res.ColorStateList.valueOf(primary));
+        toggle.setStrokeColor(ColorStateList.valueOf(primary));
         panel.setVisibility(enabled ? View.VISIBLE : View.GONE);
         if (enabled) ensureWebView();
         if (web != null) {
@@ -144,7 +100,7 @@ final class LibrasOverlay {
 
     void onAgentText(String text) {
         latestText = text == null ? "" : text.trim();
-        if (!enabled) return;
+        if (!available() || !enabled) return;
         handler.removeCallbacks(flush);
         handler.postDelayed(flush, SETTLE_MS);
     }
@@ -161,10 +117,16 @@ final class LibrasOverlay {
         if (web != null) web.evaluateJavascript(js, null);
     }
 
+    private void showStatus(String text) {
+        status.setText(text);
+        status.setVisibility(View.VISIBLE);
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     private void ensureWebView() {
         if (web != null) return;
         try {
+            WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);
             WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
                     .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(activity))
                     .build();
@@ -177,16 +139,52 @@ final class LibrasOverlay {
             s.setAllowContentAccess(false);
             web.setBackgroundColor(Color.WHITE);
             web.addJavascriptInterface(new Bridge(), "Android");
+            web.setWebChromeClient(new WebChromeClient() {
+                @Override
+                public boolean onConsoleMessage(ConsoleMessage m) {
+                    Log.d(TAG, m.message() + " (" + m.sourceId() + ":" + m.lineNumber() + ")");
+                    return true;
+                }
+
+                @Override
+                public boolean onJsAlert(WebView v, String url, String message, JsResult result) {
+                    Log.w(TAG, "alert: " + message);
+                    result.confirm();
+                    handler.post(() -> showStatus(message));
+                    return true;
+                }
+            });
             web.setWebViewClient(new WebViewClient() {
                 @Override
                 public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                     return loader.shouldInterceptRequest(r.getUrl());
                 }
+
+                @Override
+                public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail detail) {
+                    handler.post(() -> {
+                        discardWebView();
+                        showStatus(activity.getString(R.string.libras_unavailable));
+                    });
+                    return true;
+                }
             });
+            showStatus(activity.getString(R.string.libras_loading));
             panel.addView(web, 0, new FrameLayout.LayoutParams(-1, -1));
             web.loadUrl("https://appassets.androidplatform.net/assets/libras/libras.html");
+            handler.removeCallbacks(loadTimeout);
+            handler.postDelayed(loadTimeout, LOAD_TIMEOUT_MS);
         } catch (RuntimeException e) {
-            status.setText(R.string.libras_unavailable);
+            showStatus(activity.getString(R.string.libras_unavailable));
+            web = null;
+        }
+    }
+
+    private void discardWebView() {
+        pageReady = false;
+        if (web != null) {
+            panel.removeView(web);
+            web.destroy();
             web = null;
         }
     }
@@ -194,12 +192,31 @@ final class LibrasOverlay {
     private final class Bridge {
         @JavascriptInterface
         public void onState(String state) {
-            if ("ready".equals(state)) handler.post(() -> {
-                pageReady = true;
-                status.setVisibility(View.GONE);
-                signedText = "";
-                flushNow();
-            });
+            if (state == null) return;
+            if ("ready".equals(state)) {
+                handler.post(() -> {
+                    handler.removeCallbacks(loadTimeout);
+                    pageReady = true;
+                    status.setVisibility(View.GONE);
+                    signedText = "";
+                    flushNow();
+                });
+            } else if (state.startsWith("progress:")) {
+                try {
+                    int pct = Integer.parseInt(state.substring(9));
+                    handler.post(() -> {
+                        if (!pageReady) showStatus(activity.getString(R.string.libras_progress, pct));
+                    });
+                } catch (NumberFormatException ignored) {
+                }
+            } else if (state.startsWith("error:")) {
+                Log.e(TAG, state);
+                handler.post(() -> {
+                    if (!pageReady) showStatus(activity.getString(R.string.libras_unavailable));
+                });
+            } else {
+                Log.w(TAG, state);
+            }
         }
     }
 
@@ -209,10 +226,6 @@ final class LibrasOverlay {
 
     void destroy() {
         handler.removeCallbacksAndMessages(null);
-        if (web != null) {
-            panel.removeView(web);
-            web.destroy();
-            web = null;
-        }
+        discardWebView();
     }
 }

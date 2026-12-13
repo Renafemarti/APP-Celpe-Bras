@@ -10,6 +10,7 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="20dp"
         android:paddingTop="16dp"
@@ -42,7 +43,43 @@
                 android:layout_height="wrap_content"
                 android:text="@string/conversation_subtitle" />
         </LinearLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnLibras"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:text="@string/libras_toggle"
+            android:textAllCaps="false" />
     </LinearLayout>
+
+    <FrameLayout
+        android:id="@+id/librasPanel"
+        android:layout_width="match_parent"
+        android:layout_height="240dp"
+        android:layout_marginStart="24dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="24dp"
+        android:background="@drawable/bg_libras_panel"
+        android:clipToOutline="true"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/tvLibrasStatus"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:text="@string/libras_loading"
+            android:textColor="@color/text_secondary"
+            android:textSize="14sp" />
+    </FrameLayout>
 
     <ScrollView
         android:id="@+id/scroll"
@@ -64,8 +101,8 @@
 
             <br.com.celpebras.app.ui.conversation.OrbView
                 android:id="@+id/orb"
-                android:layout_width="128dp"
-                android:layout_height="128dp"
+                android:layout_width="104dp"
+                android:layout_height="104dp"
                 android:layout_marginTop="8dp"
                 android:contentDescription="@string/agent_name" />
 
@@ -169,6 +206,55 @@
             android:gravity="center"
             android:textColor="@color/text_secondary"
             android:textSize="14sp" />
+
+        <LinearLayout
+            android:id="@+id/micCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            android:background="@drawable/bg_card_soft"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="12dp"
+            android:visibility="gone">
+
+            <FrameLayout
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="@drawable/bg_circle_primary">
+
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_gravity="center"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_mic" />
+            </FrameLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tvMicLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/mic_label"
+                    android:textColor="@color/navy"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <br.com.celpebras.app.ui.conversation.MicLevelView
+                    android:id="@+id/micLevel"
+                    android:layout_width="match_parent"
+                    android:layout_height="28dp"
+                    android:layout_marginTop="4dp"
+                    android:contentDescription="@string/mic_label" />
+            </LinearLayout>
+        </LinearLayout>
 
         <LinearLayout
             android:id="@+id/controls"
