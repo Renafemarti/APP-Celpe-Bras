@@ -142,6 +142,21 @@ def generate_report(settings: Settings, client: httpx.Client, file_info: dict[st
 
 
 def evaluate(settings: Settings, client: httpx.Client, audio_path: Path, transcript: str, duration_seconds: int) -> dict[str, Any]:
+    provider = settings.evaluation_provider
+    if provider in ("auto", "groq") and settings.groq_api_key:
+        from . import fast_eval
+        try:
+            return fast_eval.evaluate(settings, client, audio_path, transcript, duration_seconds)
+        except (ApiError, httpx.HTTPError, ValueError) as exc:
+            if provider == "groq" or not settings.gemini_api_key:
+                if isinstance(exc, ApiError):
+                    raise
+                raise ApiError(502, "evaluation_network_error", f"Falha na avaliação rápida: {type(exc).__name__}.") from exc
+            log.warning("avaliação rápida falhou (%s); usando Gemini como reserva", exc)
+    return evaluate_gemini(settings, client, audio_path, transcript, duration_seconds)
+
+
+def evaluate_gemini(settings: Settings, client: httpx.Client, audio_path: Path, transcript: str, duration_seconds: int) -> dict[str, Any]:
     if not settings.gemini_api_key:
         raise ApiError(500, "missing_api_key", "GEMINI_API_KEY não foi configurada no backend (.env).")
     uploaded: dict[str, Any] | None = None

@@ -39,6 +39,12 @@ class Settings:
     supabase_url: str = ""
     supabase_service_key: str = ""
     max_conversation_bytes: int = 40 * 1024 * 1024
+    evaluation_provider: str = "auto"
+    groq_api_key: str = ""
+    llm_base_url: str = "https://api.groq.com/openai/v1"
+    llm_api_key: str = ""
+    asr_model: str = "whisper-large-v3-turbo"
+    judge_models: tuple[str, ...] = ("openai/gpt-oss-120b", "llama-3.3-70b-versatile")
 
     @property
     def gemini_ws_url(self) -> str:
@@ -73,4 +79,10 @@ def get_settings() -> Settings:
         supabase_url=os.getenv("SUPABASE_URL", "").strip().rstrip("/"),
         supabase_service_key=os.getenv("SUPABASE_SERVICE_KEY", "").strip(),
         max_conversation_bytes=_int("MAX_CONVERSATION_MB", 40) * 1024 * 1024,
+        evaluation_provider=os.getenv("EVALUATION_PROVIDER", "auto").strip().lower(),
+        groq_api_key=os.getenv("GROQ_API_KEY", "").strip(),
+        llm_base_url=os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1").strip().rstrip("/"),
+        llm_api_key=os.getenv("LLM_API_KEY", "").strip(),
+        asr_model=os.getenv("ASR_MODEL", "whisper-large-v3-turbo").strip(),
+        judge_models=_csv("JUDGE_MODELS", "openai/gpt-oss-120b,llama-3.3-70b-versatile"),
     )
