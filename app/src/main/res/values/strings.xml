@@ -172,4 +172,9 @@
     <string name="progress_study">Sugestões de estudo</string>
     <string name="progress_empty_title">Nenhum progresso ainda</string>
     <string name="progress_empty_message">Faça uma prática oral para ver aqui suas notas, seus pontos fortes e o que melhorar.</string>
+    <string name="libras_toggle">Libras</string>
+    <string name="libras_toggle_on_desc">Desativar tradutor de Libras</string>
+    <string name="libras_toggle_off_desc">Ativar tradutor de Libras</string>
+    <string name="libras_loading">Carregando intérprete de Libras…</string>
+    <string name="libras_unavailable">Não foi possível carregar o tradutor de Libras neste aparelho.</string>
 </resources>

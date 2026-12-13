@@ -61,6 +61,7 @@ public final class ConversationActivity extends AppCompatActivity {
     private MaterialButton btnMute;
     private MaterialButton btnPause;
     private View controls;
+    private LibrasOverlay libras;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable ticker = new Runnable() {
@@ -97,6 +98,7 @@ public final class ConversationActivity extends AppCompatActivity {
         btnPause = findViewById(R.id.btnPause);
         controls = findViewById(R.id.controls);
 
+        libras = new LibrasOverlay(this);
         viewModel = new ViewModelProvider(this).get(ConversationViewModel.class);
 
         micPermission = registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
@@ -130,6 +132,24 @@ public final class ConversationActivity extends AppCompatActivity {
                 startActivity(ResultActivity.intent(this, json, guest));
             }
         });
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        libras.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        libras.onResume();
+    }
+
+    @Override
+    protected void onDestroy() {
+        libras.destroy();
+        super.onDestroy();
     }
 
     @Override
@@ -224,6 +244,7 @@ public final class ConversationActivity extends AppCompatActivity {
     private void renderTexts(ConversationViewModel.UiState state) {
         boolean noAgent = state.agentText == null || state.agentText.isEmpty();
         tvAgent.setText(noAgent ? getString(R.string.agent_placeholder) : state.agentText);
+        libras.onAgentText(noAgent ? "" : state.agentText);
 
         if (state.phase == Phase.LIVE && !noAgent) {
             scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
