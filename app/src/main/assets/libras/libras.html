@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<style>
+  html,body{margin:0;height:100%;background:#fff;overflow:hidden}
+  #vp{position:absolute;inset:0}
+  #vp>div,#vp canvas{width:100%!important;height:100%!important}
+</style>
+</head>
+<body>
+<div id="vp"></div>
+<script src="vlibras-player.min.js"></script>
+<script>
+(function () {
+  var Ctor = VLibras.VLibrasPlayer || VLibras.default || VLibras.Player;
+  var queue = [], ready = false, inflight = false, sawPlaying = false, deadline = 0, hold = 0;
+  var player = new Ctor({ targetPath: 'vlibras', onLoad: function () { ready = true; notify('ready'); } });
+  player.load(document.getElementById('vp'));
+
+  function notify(s) { try { Android.onState(s); } catch (e) {} }
+  function done() { inflight = false; hold = Date.now() + 250; }
+  try { player.on('translation:error', function () { done(); }); } catch (e) {}
+
+  setInterval(function () {
+    if (!ready) return;
+    var st = String(player.getStatus());
+    if (inflight) {
+      if (st === 'playing') sawPlaying = true;
+      if ((sawPlaying && st !== 'playing') || Date.now() > deadline) done();
+      return;
+    }
+    if (!queue.length || Date.now() < hold) return;
+    var s = queue.shift();
+    inflight = true; sawPlaying = false; deadline = Date.now() + 25000;
+    try { player.translate(s); } catch (e) { done(); }
+  }, 250);
+
+  window.librasSay = function (text) {
+    String(text).split(/(?<=[.!?…])\s+/).forEach(function (p) {
+      p = p.trim(); if (p.length > 1) queue.push(p);
+    });
+  };
+  window.librasStop = function () {
+    queue.length = 0;
+    try { if (ready) player.stop(); } catch (e) {}
+    inflight = false;
+  };
+})();
+</script>
+</body>
+</html>
